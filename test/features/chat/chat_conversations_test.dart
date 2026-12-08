@@ -154,6 +154,40 @@ void main() {
     expect(stateOf(rig).earlierCursor, 'aside');
   });
 
+  test('after Start over and a restart, the conversation before it loads '
+      'above, with no parent link', () async {
+    // Hermes 0.23 takes no parent_session_id: the new Bot Chat names none,
+    // and the one Start over put away keeps the plain title.
+    DateTime at(int day) => DateTime.utc(2026, 12, day);
+    final api = ScriptedApi();
+    api.chain['stored-1'] = SessionSummary(id: 'stored-1', startedAt: at(9));
+    api.appListed = [
+      SessionSummary(id: 'stored-1', title: 'Bot Chat', startedAt: at(9)),
+      SessionSummary(id: 'before', title: 'Bot Chat', startedAt: at(8)),
+      SessionSummary(id: 'other', title: 'Weather', startedAt: at(7)),
+      SessionSummary(id: 'first', title: 'Bot Chat', startedAt: at(1)),
+    ];
+    api.chain['before'] = SessionSummary(id: 'before', startedAt: at(8));
+    api.chain['first'] = SessionSummary(id: 'first', startedAt: at(1));
+    api.stored['before'] = const [
+      SessionMessage(role: 'user', text: 'before Start over'),
+    ];
+    api.stored['first'] = const [
+      SessionMessage(role: 'user', text: 'the very first'),
+    ];
+    final rig = await open(api);
+    await chatOf(rig).loadEarlier();
+    expect(stateOf(rig).earlierCursor, 'before');
+    await chatOf(rig).loadEarlier();
+    expect(stateOf(rig).earlierCursor, 'first');
+    expect(
+      stateOf(rig).earlier.map((m) => m.text),
+      containsAllInOrder(['the very first', 'before Start over']),
+    );
+    await chatOf(rig).loadEarlier();
+    expect(stateOf(rig).earlierDone, isTrue);
+  });
+
   testWidgets('an empty chat shows the conversation the gateway moved aside', (
     tester,
   ) async {

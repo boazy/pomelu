@@ -8,16 +8,20 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
     var row = await _stored(run, storedId);
     for (var hop = 0; hop < AppConfig.conversationWalkLimit; hop++) {
       final parent = row.parentSessionId ?? '';
-      if (parent.isEmpty) return _movedAsideBefore(run, row.startedAt);
+      if (parent.isEmpty) return _earlierBotChat(run, row.startedAt);
       row = await _stored(run, parent);
       if (row.endReason != HermesProtocol.compressionEndReason) return row.id;
     }
     return null;
   }
 
-  /// The newest Bot Chat of this bot the gateway moved aside before
-  /// [before]: no link leads back to it, yet it is this chat's history.
-  Future<String?> _movedAsideBefore(_Run run, DateTime? before) async {
+  /// The newest Bot Chat of this bot started before [before]: no link
+  /// leads back to it, yet it is this chat's history. Either the gateway
+  /// moved it aside ([HermesProtocol.movedAsidePrefix]), or Start over put
+  /// it away as a plain [HermesProtocol.botChatTitle]: Hermes 0.23 takes no
+  /// `parent_session_id` on `session.create`, so the new one names no
+  /// parent. The chat on screen is the newest, so [before] leaves it out.
+  Future<String?> _earlierBotChat(_Run run, DateTime? before) async {
     if (before == null) return null;
     final rows = <SessionSummary>[];
     for (var page = 0; page < AppConfig.movedAsidePages; page++) {
@@ -28,13 +32,14 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
       rows.addAll(batch);
       if (batch.length < HermesLimits.sessionListPage) break;
     }
-    final aside = [
+    final earlier = [
       for (final r in rows)
-        if (r.title.startsWith(HermesProtocol.movedAsidePrefix) &&
+        if ((r.title == HermesProtocol.botChatTitle ||
+                r.title.startsWith(HermesProtocol.movedAsidePrefix)) &&
             (r.startedAt?.isBefore(before) ?? false))
           r,
     ]..sort((a, b) => b.startedAt!.compareTo(a.startedAt!));
-    return aside.firstOrNull?.id;
+    return earlier.firstOrNull?.id;
   }
 
   Future<bool> _isCompactionOf(
