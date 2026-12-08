@@ -86,24 +86,54 @@ void main() {
 
       final made = await api.createSession(profile: 'nova');
       expect((made.sessionId, made.storedId), ('rt-1', 's1'));
-      expect(sent('session.create'), {
-        'profile': 'nova',
-        'cols': HermesLimits.terminalCols,
-        'source': 'gui',
-      });
+      // Hermes 0.23 refuses `cols` (and `parent_session_id`) here.
+      expect(sent('session.create'), {'profile': 'nova', 'source': 'gui'});
 
       await api.createSession(
         profile: 'nova',
         title: 'Bot Chat',
         hidden: true,
         followProfileConfig: true,
-        parentSessionId: 'p1',
       );
-      expect(sent('session.create'), containsPair('parent_session_id', 'p1'));
-      expect(
-        sent('session.create'),
-        containsPair('follow_profile_config', true),
+      expect(sent('session.create'), {
+        'profile': 'nova',
+        'source': 'gui',
+        'title': 'Bot Chat',
+        'hidden': true,
+        'follow_profile_config': true,
+      });
+    });
+
+    test('a stop names the newest run the gateway announced', () async {
+      gateway.rpc['session.create'] = (_) => const RpcResult({
+        'session_id': 'r1',
+        'stored_session_id': 's1',
+        'execution_generation': 0,
+      });
+      await api.createSession(profile: 'nova');
+      await api.interrupt('r1');
+      expect(sent('session.interrupt'), {
+        'session_id': 'r1',
+        'execution_generation': 0,
+      });
+
+      // The turn's events carry the run on their frame.
+      final seen = client.events.firstWhere((e) => e.type == 'message.start');
+      gateway.sendEvent(
+        'message.start',
+        sessionId: 'r1',
+        frame: {'execution_generation': 3},
       );
+      await seen.timeout(const Duration(seconds: 5));
+      await api.interrupt('r1');
+      expect(sent('session.interrupt'), {
+        'session_id': 'r1',
+        'execution_generation': 3,
+      });
+
+      // A gateway that names no run (before Hermes 0.23): the stop as before.
+      await api.interrupt('r2');
+      expect(sent('session.interrupt'), {'session_id': 'r2'});
     });
 
     test(
@@ -169,13 +199,19 @@ void main() {
           const RpcResult({'status': 'streaming'});
 
       expect(
-        await api.submitPrompt(runtimeId: 'r1', profile: 'nova', text: 'hi'),
+        await api.submitPrompt(
+          runtimeId: 'r1',
+          profile: 'nova',
+          text: 'hi',
+          submissionId: 'turn-1',
+        ),
         'streaming',
       );
       expect(sent('prompt.submit'), {
         'session_id': 'r1',
         'profile': 'nova',
         'text': 'hi',
+        'submission_id': 'turn-1',
       });
       await api.interrupt('r1');
       expect(sent('session.interrupt'), {'session_id': 'r1'});
@@ -325,7 +361,12 @@ void main() {
         data: {'reason': HermesProtocol.sessionNotOwned},
       );
       final elsewhere = await caught(
-        api.submitPrompt(runtimeId: 'r1', profile: 'nova', text: 'hi'),
+        api.submitPrompt(
+          runtimeId: 'r1',
+          profile: 'nova',
+          text: 'hi',
+          submissionId: 'turn-1',
+        ),
       );
       expect(elsewhere, isA<SessionBusyFailure>());
       expect((elsewhere! as SessionBusyFailure).openElsewhere, isTrue);
@@ -336,7 +377,12 @@ void main() {
         data: {'reason': 'MAX_CONCURRENT_SESSIONS'},
       );
       final full = await caught(
-        api.submitPrompt(runtimeId: 'r1', profile: 'nova', text: 'hi'),
+        api.submitPrompt(
+          runtimeId: 'r1',
+          profile: 'nova',
+          text: 'hi',
+          submissionId: 'turn-2',
+        ),
       );
       expect((full! as SessionBusyFailure).openElsewhere, isFalse);
     });

@@ -28,7 +28,6 @@ class _DropsOnCreate extends ScriptedApi {
     String? title,
     bool hidden = false,
     bool followProfileConfig = false,
-    String? parentSessionId,
   }) async {
     drop?.call();
     await pumpEventQueue();

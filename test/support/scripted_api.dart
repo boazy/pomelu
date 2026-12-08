@@ -170,7 +170,6 @@ class ScriptedApi extends FakeApi {
     String? title,
     bool hidden = false,
     bool followProfileConfig = false,
-    String? parentSessionId,
   }) async {
     creates++;
     final failure = nextCreateFailure;
@@ -288,6 +287,7 @@ class ScriptedApi extends FakeApi {
     required String runtimeId,
     required String profile,
     required String text,
+    required String submissionId,
     bool interrupted = false,
   }) async {
     submits++;
@@ -301,6 +301,7 @@ class ScriptedApi extends FakeApi {
       runtimeId: runtimeId,
       profile: profile,
       text: text,
+      submissionId: submissionId,
       interrupted: interrupted,
     );
   }

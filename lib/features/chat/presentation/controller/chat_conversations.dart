@@ -133,7 +133,7 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
       loading: true,
     );
     try {
-      final created = await _startNext(run, before.runtimeId, before.storedId);
+      final created = await _startNext(run, before.runtimeId);
       await _bind(run, created);
     } on HermesFailure catch (e) {
       if (!run.live) return;
@@ -149,11 +149,7 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
     }
   }
 
-  Future<SessionResume> _startNext(
-    _Run run,
-    String runtimeId,
-    String storedId,
-  ) async {
+  Future<SessionResume> _startNext(_Run run, String runtimeId) async {
     final api = run.api;
     final profile = target.profile;
     final created = await api.createSession(
@@ -161,7 +157,6 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
       title: HermesProtocol.botChatTitle,
       hidden: true,
       followProfileConfig: true,
-      parentSessionId: storedId,
     );
     var archived = false;
     try {

@@ -208,17 +208,21 @@ class LoopbackGateway {
     }
   }
 
-  /// Pushes one gateway event on [to] (default: the newest socket).
+  /// Pushes one gateway event on [to] (default: the newest socket). [frame]
+  /// adds fields next to `type` (Hermes 0.23 puts `execution_generation`
+  /// there).
   void sendEvent(
     String type, {
     String sessionId = '',
     int? seq,
     Map<String, dynamic>? payload,
+    Map<String, dynamic> frame = const {},
     WebSocket? to,
   }) => _write(to ?? sockets.last, {
     'jsonrpc': '2.0',
     'method': 'event',
     'params': {
+      ...frame,
       'type': type,
       'session_id': sessionId,
       'seq': ?seq,

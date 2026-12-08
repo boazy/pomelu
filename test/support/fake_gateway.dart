@@ -117,7 +117,6 @@ class FakeApi extends Fake implements HermesApi {
     String? title,
     bool hidden = false,
     bool followProfileConfig = false,
-    String? parentSessionId,
   }) async => SessionResume(sessionId: runtimeId, storedSessionId: 'stored-1');
 
   @override
@@ -128,6 +127,7 @@ class FakeApi extends Fake implements HermesApi {
     required String runtimeId,
     required String profile,
     required String text,
+    required String submissionId,
     bool interrupted = false,
   }) async {
     final failure = nextPromptFailure;

@@ -10,22 +10,32 @@ class GatewayEvent {
     required this.sessionId,
     this.seq,
     this.payload,
+    this.executionGeneration,
   });
   final String type;
   final String sessionId;
   final int? seq;
   final Map<String, dynamic>? payload;
 
+  /// The run of the session this event belongs to (Hermes 0.23 canonical
+  /// sessions): on the frame of a turn's events, in the payload of
+  /// `session.info`. A stop names it (`session.interrupt`).
+  final int? executionGeneration;
+
   /// Reads the `params` of an `event` notification; null without a type.
   static GatewayEvent? fromParams(Map<String, dynamic> params) {
     final type = params['type'];
     if (type is! String || type.isEmpty) return null;
     final p = params['payload'];
+    final payload = p is Map<String, dynamic> ? p : null;
     return GatewayEvent(
       type: type,
       sessionId: const LooseString().fromJson(params['session_id']),
       seq: const LooseIntOrNull().fromJson(params['seq']),
-      payload: p is Map<String, dynamic> ? p : null,
+      payload: payload,
+      executionGeneration: const LooseIntOrNull().fromJson(
+        params['execution_generation'] ?? payload?['execution_generation'],
+      ),
     );
   }
 

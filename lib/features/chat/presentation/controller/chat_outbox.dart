@@ -174,6 +174,8 @@ mixin _Outbox on _$ChatController, _Session {
           runtimeId: rt,
           profile: target.profile,
           text: prompt,
+          // The outbox id: a resend of this turn carries the same one.
+          submissionId: id,
         ),
       );
       // Acknowledged, even if the chat closed meanwhile.

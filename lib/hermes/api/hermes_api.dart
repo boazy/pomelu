@@ -100,22 +100,20 @@ class HermesApi
   }
 
   /// Starts a session of [profile]. [followProfileConfig] uses the bot's
-  /// model; [parentSessionId] links it to the stored session it follows.
+  /// model. Hermes 0.23 refuses `cols` and `parent_session_id` here
+  /// (`invalid_params`); `session.resume` still takes `cols`.
   Future<SessionResume> createSession({
     required String profile,
     String? title,
     bool hidden = false,
     bool followProfileConfig = false,
-    String? parentSessionId,
-  }) async => _resumed(
+  }) async => _opened(
     await _client.call(HermesMethods.sessionCreate, {
       'profile': profile,
-      'cols': HermesLimits.terminalCols,
       'source': HermesProtocol.sourceName,
       'title': ?title,
       if (hidden) 'hidden': true,
       if (followProfileConfig) 'follow_profile_config': true,
-      'parent_session_id': ?parentSessionId,
     }, HermesTimeouts.rpcStartup),
   );
 
@@ -125,7 +123,7 @@ class HermesApi
     required String storedId,
     required String profile,
     bool deferHistory = true,
-  }) async => _resumed(
+  }) async => _opened(
     await _client.call(HermesMethods.sessionResume, {
       'session_id': storedId,
       'profile': profile,
@@ -311,12 +309,15 @@ class HermesApi
 
   // -------------------------------------------------------------- turns
 
-  /// Sends a user turn; returns the gateway's status (`streaming`, ...).
-  /// [interrupted] marks a turn sent right after a stop.
+  /// Sends a user turn; returns the gateway's status (`streaming`,
+  /// `queued`, ...). [submissionId] names this turn for the gateway, which
+  /// Hermes 0.23 requires; the same id on a resend lets it tell a retry from
+  /// a new turn. [interrupted] marks a turn sent right after a stop.
   Future<String> submitPrompt({
     required String runtimeId,
     required String profile,
     required String text,
+    required String submissionId,
     bool interrupted = false,
   }) async {
     try {
@@ -324,6 +325,7 @@ class HermesApi
         'session_id': runtimeId,
         'profile': profile,
         'text': text,
+        'submission_id': submissionId,
         if (interrupted) 'interrupted': true,
       }, HermesTimeouts.rpcSubmit);
       return res['status']?.toString() ?? '';
@@ -338,9 +340,23 @@ class HermesApi
     }
   }
 
-  /// Stops the running turn.
+  /// Stops the running turn. On Hermes 0.23 the stop names the run it
+  /// stops (`execution_generation`; without it: `stale_generation`).
   Future<void> interrupt(String runtimeId) =>
-      _client.call(HermesMethods.sessionInterrupt, {'session_id': runtimeId});
+      _client.call(HermesMethods.sessionInterrupt, {
+        'session_id': runtimeId,
+        'execution_generation': ?_client.executionGeneration(runtimeId),
+      });
+
+  /// [_resumed], recording the run the gateway names for the session.
+  SessionResume _opened(Map<String, dynamic> res) {
+    final resume = _resumed(res);
+    _client.noteExecutionGeneration(
+      resume.sessionId,
+      const LooseIntOrNull().fromJson(res['execution_generation']),
+    );
+    return resume;
+  }
 
   static SessionResume _resumed(Map<String, dynamic> res) {
     final resume = parseObject(res, SessionResume.fromJson, what: 'session');

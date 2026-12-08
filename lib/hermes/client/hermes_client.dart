@@ -101,8 +101,25 @@ class HermesClient {
   HermesConnectionState _state = const Disconnected();
   bool _disposed = false;
 
+  /// The latest run of each session (see [executionGeneration]).
+  final Map<String, int> _generations = {};
+
   /// Gateway events after replay de-duplication, plus [SyntheticEvents].
   Stream<GatewayEvent> get events => _events.stream;
+
+  /// The newest run of [runtimeId] the gateway named, from its events and
+  /// its `session.create` / `session.resume` answer; null when none did (a
+  /// gateway before Hermes 0.23).
+  int? executionGeneration(String runtimeId) => _generations[runtimeId];
+
+  /// Records [generation] for [runtimeId] when it is newer.
+  void noteExecutionGeneration(String runtimeId, int? generation) {
+    if (generation == null || runtimeId.isEmpty) return;
+    final known = _generations[runtimeId];
+    if (known == null || generation > known) {
+      _generations[runtimeId] = generation;
+    }
+  }
 
   /// Every change of [state].
   Stream<HermesConnectionState> get states => _states.stream;

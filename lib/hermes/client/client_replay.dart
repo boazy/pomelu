@@ -37,12 +37,14 @@ class _Replay {
     _lastSeq.remove(runtimeId);
     _replaying.remove(runtimeId);
     _held.remove(runtimeId);
+    _c._generations.remove(runtimeId);
   }
 
   void onNotification(JsonRpcNotification n) {
     if (n.method != HermesMethods.event) return;
     final ev = GatewayEvent.fromParams(n.params);
     if (ev == null) return;
+    _c.noteExecutionGeneration(ev.sessionId, ev.executionGeneration);
     if (ev.type == EventNames.gatewayReady) {
       unawaited(_onReady(ev));
     } else if (ev.isSessionScoped && _replaying.contains(ev.sessionId)) {
