@@ -49,13 +49,9 @@ class SecureCredentialStorage {
     BearerCredential() => _write(_bearer, c.toJson()),
   };
 
-  /// The saved password, for signing in again on its own.
-  Future<String?> loadPassword() =>
-      _secrets.read(PreferenceKeys.gatewayPassword);
-
-  /// Replaces the saved password; null or empty deletes it.
-  Future<void> savePassword(String? password) =>
-      password == null || password.isEmpty
-      ? _secrets.delete(PreferenceKeys.gatewayPassword)
-      : _secrets.write(PreferenceKeys.gatewayPassword, password);
+  /// Deletes a password an older build kept. This build never stores the
+  /// password: the signed tokens, refreshed on their own, are the sign-in,
+  /// and the user types the password again once they run out.
+  Future<void> forgetPassword() =>
+      _secrets.delete(PreferenceKeys.gatewayPassword);
 }

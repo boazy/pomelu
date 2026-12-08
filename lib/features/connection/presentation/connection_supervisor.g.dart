@@ -8,38 +8,44 @@ part of 'connection_supervisor.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Reconnects on network change and app resume, and signs in again with
-/// the saved password when the gateway refuses a stale token.
+/// Reconnects on network change and app resume, and when the gateway
+/// refuses a stale token, looks for a new one where it can (an un-gated
+/// gateway shows it on its index page). A refused password sign-in is not
+/// retried: no password is stored, so the user signs in again in Settings.
 ///
 /// A network change during a dial or a sign-in is left alone (it would
 /// tear the fresh socket down); while connected only a dead socket is
-/// redialled. Silent re-sign-ins are capped at [AppConfig.reauthMaxAttempts]
-/// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that takes
-/// the password and then refuses the token cannot loop. A re-sign-in for a
+/// redialled. Silent re-tries are capped at [AppConfig.reauthMaxAttempts]
+/// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that
+/// hands out a token and then refuses it cannot loop. A re-try for a
 /// client that is gone, or no longer `AuthRequired`, does nothing.
 
 @ProviderFor(ConnectionSupervisor)
 final connectionSupervisorProvider = ConnectionSupervisorProvider._();
 
-/// Reconnects on network change and app resume, and signs in again with
-/// the saved password when the gateway refuses a stale token.
+/// Reconnects on network change and app resume, and when the gateway
+/// refuses a stale token, looks for a new one where it can (an un-gated
+/// gateway shows it on its index page). A refused password sign-in is not
+/// retried: no password is stored, so the user signs in again in Settings.
 ///
 /// A network change during a dial or a sign-in is left alone (it would
 /// tear the fresh socket down); while connected only a dead socket is
-/// redialled. Silent re-sign-ins are capped at [AppConfig.reauthMaxAttempts]
-/// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that takes
-/// the password and then refuses the token cannot loop. A re-sign-in for a
+/// redialled. Silent re-tries are capped at [AppConfig.reauthMaxAttempts]
+/// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that
+/// hands out a token and then refuses it cannot loop. A re-try for a
 /// client that is gone, or no longer `AuthRequired`, does nothing.
 final class ConnectionSupervisorProvider
     extends $NotifierProvider<ConnectionSupervisor, void> {
-  /// Reconnects on network change and app resume, and signs in again with
-  /// the saved password when the gateway refuses a stale token.
+  /// Reconnects on network change and app resume, and when the gateway
+  /// refuses a stale token, looks for a new one where it can (an un-gated
+  /// gateway shows it on its index page). A refused password sign-in is not
+  /// retried: no password is stored, so the user signs in again in Settings.
   ///
   /// A network change during a dial or a sign-in is left alone (it would
   /// tear the fresh socket down); while connected only a dead socket is
-  /// redialled. Silent re-sign-ins are capped at [AppConfig.reauthMaxAttempts]
-  /// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that takes
-  /// the password and then refuses the token cannot loop. A re-sign-in for a
+  /// redialled. Silent re-tries are capped at [AppConfig.reauthMaxAttempts]
+  /// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that
+  /// hands out a token and then refuses it cannot loop. A re-try for a
   /// client that is gone, or no longer `AuthRequired`, does nothing.
   ConnectionSupervisorProvider._()
     : super(
@@ -69,16 +75,18 @@ final class ConnectionSupervisorProvider
 }
 
 String _$connectionSupervisorHash() =>
-    r'9cb34629142c64d7652a1b07a7bc4391ed972d90';
+    r'b841605e7715b99cd7f44f398bd5d717f81bbf82';
 
-/// Reconnects on network change and app resume, and signs in again with
-/// the saved password when the gateway refuses a stale token.
+/// Reconnects on network change and app resume, and when the gateway
+/// refuses a stale token, looks for a new one where it can (an un-gated
+/// gateway shows it on its index page). A refused password sign-in is not
+/// retried: no password is stored, so the user signs in again in Settings.
 ///
 /// A network change during a dial or a sign-in is left alone (it would
 /// tear the fresh socket down); while connected only a dead socket is
-/// redialled. Silent re-sign-ins are capped at [AppConfig.reauthMaxAttempts]
-/// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that takes
-/// the password and then refuses the token cannot loop. A re-sign-in for a
+/// redialled. Silent re-tries are capped at [AppConfig.reauthMaxAttempts]
+/// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that
+/// hands out a token and then refuses it cannot loop. A re-try for a
 /// client that is gone, or no longer `AuthRequired`, does nothing.
 
 abstract class _$ConnectionSupervisor extends $Notifier<void> {

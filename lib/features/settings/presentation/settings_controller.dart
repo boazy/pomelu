@@ -190,15 +190,15 @@ class SettingsController extends _$SettingsController {
     });
   }
 
-  /// Stores the credential, the password and the config, then nudges the
-  /// supervisor. Returns whether the page may close.
+  /// Stores the credential and the config, then nudges the supervisor.
+  /// Returns whether the page may close. The password is never stored.
   ///
   /// The credential is written only when the form changed it, so a save
-  /// while the gateway is down keeps the stored account; the password goes
-  /// with a signed-in user only. On a new address the old client stops
-  /// first and the credential goes in before the config (which the client
-  /// is built from), so no client dials with the other gateway's login. On
-  /// the same address a new credential cycles the socket.
+  /// while the gateway is down keeps the stored account. On a new address
+  /// the old client stops first and the credential goes in before the
+  /// config (which the client is built from), so no client dials with the
+  /// other gateway's login. On the same address a new credential cycles
+  /// the socket.
   Future<bool> saveAndConnect() async {
     final config = state.config;
     if (config.uri == null || state.saving) return false;
@@ -207,7 +207,7 @@ class SettingsController extends _$SettingsController {
     final changed = state.changesCredential(ref.read(credentialProvider));
     final same =
         ref.read(gatewayConfigProvider)?.normalizedUrl == config.normalizedUrl;
-    final password = state.password;
+    // The password signed in already; only the tokens it got are kept.
     // Read now, so a page closed mid-save cannot cut it in half.
     final storage = ref.read(credentialStorageProvider);
     final credentials = ref.read(credentialProvider.notifier);
@@ -220,11 +220,7 @@ class SettingsController extends _$SettingsController {
       if (!same || changed) await push.forget();
       await oldClient?.disconnect();
       if (changed) {
-        if (credential is! BearerCredential) {
-          await storage.savePassword(null);
-        } else if (password.isNotEmpty) {
-          await storage.savePassword(password);
-        }
+        await storage.forgetPassword();
         await credentials.set(credential);
       }
       await configs.save(config);
@@ -258,7 +254,7 @@ class SettingsController extends _$SettingsController {
     try {
       await push.forget();
       await credentials.set(const NoCredential());
-      await storage.savePassword(null);
+      await storage.forgetPassword();
     } on Object catch (e, st) {
       log.w('sign-out failed', error: safeErrorText(e), stackTrace: st);
       if (ref.mounted) state = state.copyWith(error: e);

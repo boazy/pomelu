@@ -58,11 +58,11 @@ void main() {
     });
 
     test(
-      'round-trips both kinds bound to their gateway, and the password',
+      'round-trips both kinds bound to their gateway; no password is kept',
       () async {
         const token = SessionTokenCredential(
           'tok',
-          origin: 'http://gw.lan:9119',
+          origin: 'https://gw.lan:9119',
         );
         await storage.save(token);
         expect(await storage.load(), token);
@@ -73,10 +73,11 @@ void main() {
         );
         await storage.save(bearer);
         expect(await storage.load(), bearer);
-        await storage.savePassword('lovelace');
-        expect(await storage.loadPassword(), 'lovelace');
+        // A password an older build stored is deleted, never read back.
+        await secrets.write(PreferenceKeys.gatewayPassword, 'lovelace');
+        await storage.forgetPassword();
+        expect(secrets.values, isNot(contains(PreferenceKeys.gatewayPassword)));
         await storage.save(const NoCredential());
-        await storage.savePassword('');
         expect(secrets.values, isEmpty);
       },
     );
@@ -124,7 +125,7 @@ void main() {
     setUp(() {
       // Port 1 here: every dial is refused at once.
       kv = MemoryKeyValueStore({
-        PreferenceKeys.gatewayUrl: 'http://127.0.0.1:1',
+        PreferenceKeys.gatewayUrl: 'https://127.0.0.1:1',
       });
       secrets = MemorySecretStore();
     });
@@ -133,7 +134,7 @@ void main() {
       const ada = GatewayConfig(url: 'nas.local:9119/', username: 'ada');
       await mount().read(gatewayConfigProvider.notifier).save(ada);
       final reread = mount().read(gatewayConfigProvider);
-      expect(reread, ada.copyWith(url: 'http://nas.local:9119'));
+      expect(reread, ada.copyWith(url: 'https://nas.local:9119'));
     });
 
     test('the client is rebuilt for another address only', () async {
@@ -150,14 +151,17 @@ void main() {
     });
 
     test('a renewed credential of another gateway is dropped', () async {
-      const held = SessionTokenCredential('a', origin: 'http://gw.lan:9119');
+      const held = SessionTokenCredential('a', origin: 'https://gw.lan:9119');
       final container = mount(cred: held);
       final notifier = container.read(credentialProvider.notifier);
       await notifier.rotate(
-        const SessionTokenCredential('x', origin: 'http://old:80'),
+        const SessionTokenCredential('x', origin: 'https://old:443'),
       );
       expect(container.read(credentialProvider), held);
-      const renewed = SessionTokenCredential('b', origin: 'http://gw.lan:9119');
+      const renewed = SessionTokenCredential(
+        'b',
+        origin: 'https://gw.lan:9119',
+      );
       await notifier.rotate(renewed);
       expect(container.read(credentialProvider), renewed);
     });

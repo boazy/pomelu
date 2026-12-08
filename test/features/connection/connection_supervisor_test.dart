@@ -12,11 +12,9 @@ import 'package:hermes/features/connection/presentation/connection_providers.dar
 import 'package:hermes/features/settings/domain/preference_keys.dart';
 import 'package:hermes/hermes/auth/auth_credential.dart';
 import 'package:hermes/hermes/client/connection_state.dart';
-import 'package:hermes/hermes/hermes_failure.dart';
 
 import '../../support/fake_gateway.dart';
 import '../../support/memory_stores.dart';
-import '../../support/throwing.dart';
 
 /// A client whose state the test sets, and whose dials it counts.
 class _Client extends FakeClient {
@@ -69,9 +67,9 @@ class _Client extends FakeClient {
   }
 }
 
+/// Counts sign-ins: the supervisor must never start one.
 class _Service extends Fake implements ConnectionService {
   int signIns = 0;
-  Object? signInError;
 
   @override
   Future<BearerCredential> signInBasic({
@@ -81,7 +79,6 @@ class _Service extends Fake implements ConnectionService {
     required String password,
   }) async {
     signIns++;
-    if (signInError case final e?) throwInjected(e);
     return BearerCredential(accessToken: 'at-$signIns', username: username);
   }
 }
@@ -97,8 +94,7 @@ void main() {
     client = _Client();
     service = _Service();
     network = StreamController.broadcast();
-    secrets = MemorySecretStore()
-      ..values[PreferenceKeys.gatewayPassword] = 'lovelace';
+    secrets = MemorySecretStore();
   });
 
   tearDown(() async {
@@ -116,7 +112,7 @@ void main() {
       overrides: [
         keyValueStoreProvider.overrideWithValue(
           MemoryKeyValueStore({
-            PreferenceKeys.gatewayUrl: 'http://gw.lan:9119',
+            PreferenceKeys.gatewayUrl: 'https://gw.lan:9119',
             PreferenceKeys.gatewayAuthMode: authMode,
             PreferenceKeys.gatewayUsername: 'ada',
           }),
@@ -214,61 +210,68 @@ void main() {
     expect((client.probes, client.redials), (2, 2), reason: 'no probe');
   });
 
-  group('silent re-sign-in', () {
-    testWidgets('replaces a refused token with the saved password, if any', (
-      tester,
-    ) async {
+  group('a refused credential', () {
+    testWidgets('a bearer token signs in no more: no saved password is '
+        'used, and the user signs in again in Settings', (tester) async {
+      // A password an older build stored is never read back.
+      secrets.values[PreferenceKeys.gatewayPassword] = 'lovelace';
       final container = mount();
-      final saved = secrets.values.remove(PreferenceKeys.gatewayPassword)!;
       client.emitState(const AuthRequired());
       await tester.pump();
-      expect(service.signIns, 0, reason: 'no password: the user signs in');
-      secrets.values[PreferenceKeys.gatewayPassword] = saved;
+      await tester.pump(const Duration(minutes: 5));
       await supervisor(container).reconnect();
-      expect((service.signIns, client.connects), (1, 1));
+      expect((service.signIns, client.connects), (0, 0));
+      expect(client.state, isA<AuthRequired>());
       expect(
         container.read(credentialProvider),
-        isA<BearerCredential>().having((c) => c.accessToken, 'at', 'at-1'),
+        const BearerCredential(accessToken: 'stale'),
       );
     });
 
-    testWidgets('is capped and backs off; a manual retry or a connection '
-        'starts it over', (tester) async {
-      client.rejectAfterConnect = true;
-      final container = mount();
+    testWidgets('an un-gated gateway looks for a new token, capped and '
+        'backing off; a manual retry or a connection starts it over', (
+      tester,
+    ) async {
+      client
+        ..newToken = true
+        ..rejectAfterConnect = true;
+      final container = mount(
+        authMode: 'none',
+        credential: const SessionTokenCredential('stale'),
+      );
       client.emitState(const AuthRequired());
       await tester.pump();
-      expect(service.signIns, 1, reason: 'the first is at once');
+      expect(client.discoveries, 1, reason: 'the first is at once');
       await tester.pump(AppConfig.reauthBackoff * 0.9);
-      expect(service.signIns, 1);
+      expect(client.discoveries, 1);
       await tester.pump(AppConfig.reauthBackoff * 0.2);
-      expect(service.signIns, 2);
+      expect(client.discoveries, 2);
       await tester.pump(const Duration(minutes: 5));
       const cap = AppConfig.reauthMaxAttempts;
-      expect(service.signIns, cap);
+      expect(client.discoveries, cap);
 
       client.rejectAfterConnect = false;
       await supervisor(container).reconnect();
-      expect(service.signIns, cap + 1);
+      expect(client.discoveries, cap + 1);
       client
         ..emitState(const Connected(replayEpoch: 'e'))
         ..emitState(const AuthRequired());
       await tester.pump();
-      expect(service.signIns, cap + 2);
+      expect(client.discoveries, cap + 2);
+      expect(service.signIns, 0);
     });
 
     testWidgets('a delayed attempt for a recovered client does nothing', (
       tester,
     ) async {
-      service.signInError = const UnauthorizedFailure('not yet');
-      mount();
+      mount(authMode: 'none', credential: const SessionTokenCredential('a'));
       client.emitState(const AuthRequired());
       await tester.pump();
       client.emitState(const AuthRequired());
       await tester.pump();
       client.emitState(const Connected(replayEpoch: 'e'));
       await tester.pump(AppConfig.reauthBackoff * 4);
-      expect(service.signIns, 1);
+      expect((client.discoveries, client.connects), (1, 0));
     });
 
     testWidgets('an un-gated gateway gets its new token, a pasted one is '

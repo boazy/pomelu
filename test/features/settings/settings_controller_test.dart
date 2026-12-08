@@ -17,7 +17,7 @@ import 'package:hermes/hermes/hermes_failure.dart';
 import '../../support/memory_stores.dart';
 import 'settings_harness.dart';
 
-const _gw = 'http://gw.lan:9119';
+const _gw = 'https://gw.lan:9119';
 const _stored = BearerCredential(accessToken: 'at-old', username: 'ada');
 
 void main() {
@@ -76,7 +76,8 @@ void main() {
     return c;
   }
 
-  /// [_gw] saved, signed in as ada with a saved password.
+  /// [_gw] saved, signed in as ada; [secrets] also holds a password an
+  /// older build stored.
   ProviderContainer saved() {
     kv.values
       ..[PreferenceKeys.gatewayUrl] = _gw
@@ -93,14 +94,14 @@ void main() {
     await tester.pump();
     expect(form(c).url, isEmpty, reason: 'no gateway is assumed');
     final before = service.probeCalls;
-    ctl(c).setUrl('http://gw.lan:1');
+    ctl(c).setUrl('https://gw.lan:1');
     await tester.pump(AppConfig.urlProbeDebounce ~/ 2);
     ctl(c).setUrl('gw.lan:12');
     await tester.pump(AppConfig.urlProbeDebounce ~/ 2);
     expect(service.probeCalls, before);
     await tester.pump(AppConfig.urlProbeDebounce);
     expect(service.probeCalls, before + 1);
-    expect('${service.lastProbeUri}', 'http://gw.lan:12', reason: 'scheme');
+    expect('${service.lastProbeUri}', 'https://gw.lan:12', reason: 'scheme');
   });
 
   test('sign-in holds the account in the form; nothing is stored', () async {
@@ -144,7 +145,7 @@ void main() {
       Completer<void> gate,
       Future<void> pending,
     ) async {
-      ctl(c).setUrl('http://other.lan:9119');
+      ctl(c).setUrl('https://other.lan:9119');
       gate.complete();
       await pending;
     }
@@ -190,12 +191,12 @@ void main() {
     ctl(c)
       ..setToken('pasted')
       ..useToken();
-    expect(form(c).pendingCredential?.origin, 'http://gw.lan:9119');
+    expect(form(c).pendingCredential?.origin, _gw);
   });
 
   group('save', () {
-    test('writes the credential before the config, the password with a '
-        'bearer only', () async {
+    test('writes the credential before the config, and never the '
+        'password', () async {
       final order = <String>[];
       kv = LoggingKeyValueStore(order);
       secrets = SpySecretStore(order: order);
@@ -208,12 +209,17 @@ void main() {
         lessThan(order.indexOf('kv:${PreferenceKeys.gatewayUrl}')),
         reason: 'the config rebuilds the client; the credential must be in',
       );
-      expect(secrets.values[PreferenceKeys.gatewayPassword], 'lovelace');
+      expect(
+        order,
+        isNot(contains('secret:${PreferenceKeys.gatewayPassword}')),
+      );
+      expect(secrets.values, isNot(contains(PreferenceKeys.gatewayPassword)));
       expect(c.read(gatewayConfigProvider)?.authMode, AuthMode.basic);
       expect(supervisor.reconnects, 1);
     });
 
-    test('a token instead of a user drops the stored password', () async {
+    test('a token instead of a user drops a password an older build '
+        'stored', () async {
       secrets.values[PreferenceKeys.gatewayPassword] = 'old-account';
       service.discovered = const SessionTokenCredential('tok-1');
       final c = typed();
@@ -236,7 +242,6 @@ void main() {
         expect(await ctl(c).saveAndConnect(), isTrue);
         expect(c.read(credentialProvider), _stored);
         expect(c.read(gatewayConfigProvider)?.authMode, AuthMode.basic);
-        expect(secrets.values[PreferenceKeys.gatewayPassword], 'lovelace');
       },
     );
 
@@ -277,18 +282,24 @@ void main() {
       await ctl(c).signIn();
       await ctl(c).saveAndConnect();
       expect(supervisor.cycles, 1, reason: 'it still runs on the old login');
+      expect(
+        secrets.values,
+        isNot(contains(PreferenceKeys.gatewayPassword)),
+        reason: 'only the new tokens are kept',
+      );
     });
 
     test('refuses an address with user:password@ in it', () async {
       final c = mount().$1;
-      ctl(c).setUrl('http://ada:lovelace@gw.lan:9119');
+      ctl(c).setUrl('https://ada:lovelace@gw.lan:9119');
       expect(await ctl(c).saveAndConnect(), isFalse);
       expect(kv.values, isEmpty);
     });
   });
 
   group('sign-out', () {
-    test('of the stored sign-in clears it and cycles the socket', () async {
+    test('of the stored sign-in clears it, and a password an older build '
+        'stored, and cycles the socket', () async {
       final c = saved();
       await ctl(c).signOut();
       expect(c.read(credentialProvider), isA<NoCredential>());
@@ -301,14 +312,16 @@ void main() {
       service.probeResult = gatedProbe;
       final c = saved();
       ctl(c)
-        ..setUrl('http://other.lan:9119')
+        ..setUrl('https://other.lan:9119')
         ..setUsername('bob')
         ..setPassword('builder');
       await ctl(c).probe();
       await ctl(c).signIn();
       await ctl(c).signOut();
       expect(c.read(credentialProvider), _stored);
-      expect(secrets.values[PreferenceKeys.gatewayPassword], 'lovelace');
+      expect(secrets.values, {
+        PreferenceKeys.gatewayPassword: 'lovelace',
+      }, reason: 'nothing stored is touched');
       expect(client.socketCalls, isEmpty);
       expect((form(c).pendingCredential, form(c).password), (null, ''));
     });
@@ -333,10 +346,10 @@ void main() {
   });
 
   test('the form is dirty only for what Save would change', () async {
-    kv.values[PreferenceKeys.gatewayUrl] = 'http://gw.lan:9119/';
+    kv.values[PreferenceKeys.gatewayUrl] = 'https://gw.lan:9119/';
     var c = mount().$1;
     expect(c.read(settingsDirtyProvider), isFalse);
-    ctl(c).setUrl('http://gw.lan:1');
+    ctl(c).setUrl('https://gw.lan:1');
     expect(c.read(settingsDirtyProvider), isTrue);
     ctl(c).setUrl(_gw);
     expect(c.read(settingsDirtyProvider), isFalse);

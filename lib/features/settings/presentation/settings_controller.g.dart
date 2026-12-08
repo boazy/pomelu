@@ -143,7 +143,7 @@ final class SettingsControllerProvider
 }
 
 String _$settingsControllerHash() =>
-    r'932dc3e44b565dc90fa81c1f7d53e48160188925';
+    r'a9ab292abb7681e26abc20093da9b9726cb45982';
 
 /// Drives the settings form: probe the URL, sign in, test, save.
 ///

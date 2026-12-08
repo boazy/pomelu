@@ -10,21 +10,22 @@ import '../../../core/utils/app_logger.dart';
 import '../../../hermes/auth/auth_credential.dart';
 import '../../../hermes/client/connection_state.dart';
 import '../../../hermes/client/hermes_client.dart';
-import '../../../hermes/hermes_constants.dart';
 import '../../../hermes/hermes_log.dart';
 import '../domain/gateway_config.dart';
 import 'connection_providers.dart';
 
 part 'connection_supervisor.g.dart';
 
-/// Reconnects on network change and app resume, and signs in again with
-/// the saved password when the gateway refuses a stale token.
+/// Reconnects on network change and app resume, and when the gateway
+/// refuses a stale token, looks for a new one where it can (an un-gated
+/// gateway shows it on its index page). A refused password sign-in is not
+/// retried: no password is stored, so the user signs in again in Settings.
 ///
 /// A network change during a dial or a sign-in is left alone (it would
 /// tear the fresh socket down); while connected only a dead socket is
-/// redialled. Silent re-sign-ins are capped at [AppConfig.reauthMaxAttempts]
-/// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that takes
-/// the password and then refuses the token cannot loop. A re-sign-in for a
+/// redialled. Silent re-tries are capped at [AppConfig.reauthMaxAttempts]
+/// in a row on a doubling [AppConfig.reauthBackoff], so a gateway that
+/// hands out a token and then refuses it cannot loop. A re-try for a
 /// client that is gone, or no longer `AuthRequired`, does nothing.
 @Riverpod(keepAlive: true)
 class ConnectionSupervisor extends _$ConnectionSupervisor {
@@ -147,22 +148,10 @@ class ConnectionSupervisor extends _$ConnectionSupervisor {
     final cred = ref.read(credentialProvider);
     final uri = config?.uri;
     if (config == null || uri == null) return;
-    final service = ref.read(connectionServiceProvider);
     if (cred is BearerCredential || config.authMode == AuthMode.basic) {
-      final password = await ref.read(credentialStorageProvider).loadPassword();
-      if (!_current(client, epoch)) return;
-      if (password == null || config.username.isEmpty) return;
-      final fresh = await service.signInBasic(
-        base: uri,
-        provider: cred is BearerCredential && cred.provider.isNotEmpty
-            ? cred.provider
-            : HermesProtocol.basicProvider,
-        username: config.username,
-        password: password,
-      );
-      if (!_current(client, epoch)) return;
-      await ref.read(credentialProvider.notifier).set(fresh);
-      await client.connect();
+      // No stored password to sign in with again: once the tokens are
+      // refused and cannot be refreshed, the user signs in in Settings.
+      return;
     } else if (cred is SessionTokenCredential && _key(cred) != _rejected) {
       // Not refused yet (the user pasted it): dial with it first.
       await client.connect();
