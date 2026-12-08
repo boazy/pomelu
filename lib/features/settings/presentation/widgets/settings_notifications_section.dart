@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/platform_info.dart';
-import '../../../../core/theme/tokens.dart';
 import '../../../../core/ui/ui.dart';
 import '../../../../core/utils/l10n_ext.dart';
 import '../../../notifications/presentation/notification_providers.dart';
 import '../../../notifications/presentation/push_registration.dart';
+import 'settings_switch_row.dart';
 
 /// Notify me (needs the OS grant; says whether push from the Pomelu plugin
 /// works) and stay connected (a foreground service; asks for the grant so
@@ -52,7 +52,7 @@ class _SettingsNotificationsSectionState
     return FormSection(
       header: l10n.settingsNotifications,
       children: [
-        _SwitchRow(
+        SettingsSwitchRow(
           title: l10n.settingsNotificationsEnabled,
           subtitle: blocked
               ? l10n.settingsNotificationsDenied
@@ -68,7 +68,7 @@ class _SettingsNotificationsSectionState
           onChanged: (value) => unawaited(_setEnabled(value: value)),
         ),
         if (ref.watch(platformInfoProvider).canStayConnected)
-          _SwitchRow(
+          SettingsSwitchRow(
             title: l10n.settingsKeepAlive,
             subtitle: l10n.settingsKeepAliveBody,
             value: keepAlive,
@@ -105,39 +105,5 @@ class _SettingsNotificationsSectionState
     if (value) await _ensurePermission();
     if (!mounted) return;
     await ref.read(keepConnectionAliveSettingProvider.notifier).set(value);
-  }
-}
-
-/// A switch row; label, explanation and state read as one control.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Material(
-      type: MaterialType.transparency,
-      child: SwitchListTile.adaptive(
-        title: Text(title, style: textTheme.bodyLarge),
-        subtitle: Text(
-          subtitle,
-          style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
-        ),
-        value: value,
-        onChanged: onChanged,
-      ),
-    );
   }
 }

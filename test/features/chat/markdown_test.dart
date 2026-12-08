@@ -1,9 +1,12 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes/core/storage/key_value_store.dart';
+import 'package:hermes/core/storage/memory_key_value_store.dart';
 import 'package:hermes/features/chat/data/link_metadata.dart';
 import 'package:hermes/features/chat/data/link_opener.dart';
 import 'package:hermes/features/chat/domain/markdown_chunks.dart';
@@ -13,6 +16,7 @@ import 'package:hermes/features/chat/presentation/widgets/link_card.dart';
 import 'package:hermes/features/chat/presentation/widgets/markdown_body.dart';
 import 'package:hermes/features/chat/presentation/widgets/markdown_details.dart';
 import 'package:hermes/features/chat/presentation/widgets/markdown_links.dart';
+import 'package:hermes/features/settings/domain/preference_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_host.dart';
@@ -197,9 +201,8 @@ void main() {
     expect(find.text('body'), findsOneWidget);
   });
 
-  testWidgets('a video card asks for its title once while the reply grows', (
-    tester,
-  ) async {
+  /// A Dio that answers every request with a video title, counting them.
+  (Dio, int Function()) titleServer() {
     var asked = 0;
     final http = Dio()
       ..interceptors.add(
@@ -212,17 +215,48 @@ void main() {
           },
         ),
       );
-    const link = 'https://youtu.be/dQw4w9WgXcQ';
+    return (http, () => asked);
+  }
+
+  ProviderContainer mount(Dio http, {required bool loadRemote}) {
     final container = ProviderContainer(
-      overrides: [linkMetadataClientProvider.overrideWithValue(http)],
+      overrides: [
+        linkMetadataClientProvider.overrideWithValue(http),
+        keyValueStoreProvider.overrideWithValue(
+          MemoryKeyValueStore({PreferenceKeys.loadRemoteMedia: loadRemote}),
+        ),
+      ],
     );
     addTearDown(container.dispose);
-    for (final reply in ['$link\n', '$link\nmore', '$link\nmore words']) {
+    return container;
+  }
+
+  const video = 'https://youtu.be/dQw4w9WgXcQ';
+
+  testWidgets('a video card asks for its title once while the reply grows', (
+    tester,
+  ) async {
+    final (http, asked) = titleServer();
+    final container = mount(http, loadRemote: true);
+    for (final reply in ['$video\n', '$video\nmore', '$video\nmore words']) {
       await pumpApp(tester, MarkdownBody(reply), container: container);
       await tester.pumpAndSettle();
     }
     expect(find.text('A song'), findsOneWidget);
-    expect(asked, 1);
+    expect(asked(), 1);
+  });
+
+  testWidgets('without Load web images a video link fetches nothing', (
+    tester,
+  ) async {
+    final (http, asked) = titleServer();
+    final container = mount(http, loadRemote: false);
+    await pumpApp(tester, const MarkdownBody('$video\n'), container: container);
+    await tester.pumpAndSettle();
+    expect(find.byType(LinkCard), findsOneWidget);
+    expect(find.text('A song'), findsNothing);
+    expect(find.byType(CachedNetworkImage), findsNothing);
+    expect(asked(), 0);
   });
 
   testWidgets('a disclosure opens on tap; a lonely link is a card', (
@@ -234,6 +268,9 @@ void main() {
         '<details>\n<summary>Appendix</summary>\nhidden text\n</details>\n'
         'https://example.com/page',
       ),
+      overrides: [
+        keyValueStoreProvider.overrideWithValue(MemoryKeyValueStore()),
+      ],
     );
     expect(find.byType(MarkdownDetails), findsOneWidget);
     expect(find.byType(LinkCard), findsOneWidget);

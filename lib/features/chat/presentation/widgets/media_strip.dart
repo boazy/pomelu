@@ -149,7 +149,7 @@ class MediaStrip extends StatelessWidget {
 }
 
 /// The compact row that stands in for media that is not there: a mark, the
-/// name, a quiet line, and Retry when it can be tried again.
+/// name, a quiet line, and Retry (or [actionLabel]) when it can be tried.
 class MediaStatusChip extends StatelessWidget {
   const MediaStatusChip({
     required this.icon,
@@ -158,6 +158,7 @@ class MediaStatusChip extends StatelessWidget {
     this.subtitle,
     this.busy = false,
     this.onRetry,
+    this.actionLabel,
   });
 
   final IconData icon;
@@ -167,6 +168,9 @@ class MediaStatusChip extends StatelessWidget {
   /// A spinner instead of [icon].
   final bool busy;
   final VoidCallback? onRetry;
+
+  /// The [onRetry] button's label; Retry when null.
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +222,7 @@ class MediaStatusChip extends StatelessWidget {
                 SizedBox(width: spacing.xs),
                 TextButton(
                   onPressed: onRetry,
-                  child: Text(context.l10n.actionRetry),
+                  child: Text(actionLabel ?? context.l10n.actionRetry),
                 ),
               ],
             ],

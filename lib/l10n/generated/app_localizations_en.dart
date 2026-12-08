@@ -460,6 +460,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatImageLoading => 'Loading image…';
 
   @override
+  String get chatImageNotLoaded => 'Not loaded';
+
+  @override
+  String get actionLoad => 'Load';
+
+  @override
   String get attachPhoto => 'Photo library';
 
   @override
@@ -896,6 +902,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsKeepAliveBody =>
       'Keeps the gateway connection alive with the screen off. Shows a quiet ongoing notification.';
+
+  @override
+  String get settingsPrivacy => 'Privacy';
+
+  @override
+  String get settingsLoadRemoteMedia => 'Load web images';
+
+  @override
+  String get settingsLoadRemoteMediaBody =>
+      'Shows pictures and video previews from other sites in replies at once. Off: each loads when you tap it, so a site learns nothing until then. Pictures from your gateway always load.';
 
   @override
   String get notificationServiceTitle => 'Stay connected';

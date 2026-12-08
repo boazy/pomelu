@@ -1,15 +1,27 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes/core/storage/key_value_store.dart';
+import 'package:hermes/core/storage/memory_key_value_store.dart';
 import 'package:hermes/core/theme/app_theme.dart';
 import 'package:hermes/core/theme/tokens.dart';
 import 'package:hermes/features/chat/presentation/widgets/markdown_image.dart';
+import 'package:hermes/features/settings/domain/preference_keys.dart';
 import 'package:hermes/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_host.dart';
 
-Widget wrap(Widget child) => appHost(child);
+/// [child] in the app, with Load web images on unless [loadRemote] is false
+/// (the app's default).
+Widget wrap(Widget child, {bool loadRemote = true}) => appHost(
+  child,
+  overrides: [
+    keyValueStoreProvider.overrideWithValue(
+      MemoryKeyValueStore({PreferenceKeys.loadRemoteMedia: loadRemote}),
+    ),
+  ],
+);
 
 /// A provider that always fails immediately.
 ///
@@ -132,6 +144,33 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('chart.png'), findsOneWidget);
+    });
+
+    testWidgets('without Load web images nothing loads until Load is tapped', (
+      tester,
+    ) async {
+      final image = _CountingFailingImage();
+      await tester.pumpWidget(
+        wrap(
+          MarkdownImage(
+            url: 'https://tracker.example/p.png?d=secret',
+            alt: 'Chart',
+            providerOverride: image,
+          ),
+          loadRemote: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(image.loads, 0);
+      expect(find.text('Chart'), findsOneWidget);
+      expect(find.textContaining('tracker.example'), findsOneWidget);
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(MarkdownImage)),
+      );
+      await tester.tap(find.text(l10n.actionLoad));
+      await tester.pumpAndSettle();
+      expect(image.loads, 1);
     });
   });
 }

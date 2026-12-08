@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/ui/ui.dart';
 import '../../../../core/utils/l10n_ext.dart';
+import '../../../settings/presentation/remote_media_setting.dart';
 import 'media_strip.dart';
 import 'media_viewer.dart';
 
@@ -17,7 +19,10 @@ import 'media_viewer.dart';
 /// generic glyph. This keeps the picture inside the column, gives it a
 /// hairline edge, and degrades to a **compact** chip that names the picture
 /// and offers a retry instead of reserving a screenful of nothing.
-class MarkdownImage extends StatefulWidget {
+///
+/// With Load web images off, nothing is fetched until the user taps Load:
+/// the chip names the picture and its site instead.
+class MarkdownImage extends ConsumerStatefulWidget {
   const MarkdownImage({
     required this.url,
     super.key,
@@ -44,11 +49,14 @@ class MarkdownImage extends StatefulWidget {
   final ImageProvider? providerOverride;
 
   @override
-  State<MarkdownImage> createState() => _MarkdownImageState();
+  ConsumerState<MarkdownImage> createState() => _MarkdownImageState();
 }
 
-class _MarkdownImageState extends State<MarkdownImage> {
+class _MarkdownImageState extends ConsumerState<MarkdownImage> {
   int _attempt = 0;
+
+  /// Load was tapped while Load web images is off.
+  bool _allowed = false;
 
   String get _label {
     final alt = widget.alt.trim();
@@ -118,6 +126,20 @@ class _MarkdownImageState extends State<MarkdownImage> {
       widget.height ?? spacing.readingWidth,
       MediaQuery.sizeOf(context).height * spacing.mediaMaxHeightFraction,
     );
+    final inline = Uri.tryParse(widget.url)?.isScheme('data') ?? false;
+    final load = ref.watch(loadRemoteMediaSettingProvider) || _allowed;
+    if (!inline && !load) {
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: spacing.xs),
+        child: MediaStatusChip(
+          icon: CupertinoIcons.photo,
+          title: _label,
+          subtitle: l10n.chatJoinDot(l10n.chatImageNotLoaded, _origin),
+          actionLabel: l10n.actionLoad,
+          onRetry: () => setState(() => _allowed = true),
+        ),
+      );
+    }
 
     return Padding(
       padding: EdgeInsets.symmetric(vertical: spacing.xs),

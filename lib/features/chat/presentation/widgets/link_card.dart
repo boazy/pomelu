@@ -6,13 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/ui/ui.dart';
 import '../../../../core/utils/l10n_ext.dart';
+import '../../../settings/presentation/remote_media_setting.dart';
 import '../../data/link_metadata.dart';
 import '../../domain/markdown_segments.dart';
 import 'markdown_links.dart';
 
 /// A link alone on its line, as a card instead of a naked URL. A video gets
 /// its thumbnail and title (a static image URL and the oEmbed document, no
-/// page fetch, no player); any other host a compact row.
+/// page fetch, no player) when Load web images is on; otherwise, and for
+/// any other host, a compact row that fetches nothing.
 class LinkCard extends ConsumerWidget {
   const LinkCard({required this.target, super.key});
 
@@ -25,7 +27,9 @@ class LinkCard extends ConsumerWidget {
         ? l10n.chatJoinDot(l10n.chatLinkYouTube, target.host)
         : target.host;
     void open() => MarkdownLinks.open(context, target.url);
-    final oEmbed = target.oEmbedUri;
+    // Off: nothing from YouTube until the link itself is opened.
+    final rich = ref.watch(loadRemoteMediaSettingProvider);
+    final oEmbed = rich ? target.oEmbedUri : null;
     final title =
         (oEmbed == null ? null : ref.watch(linkTitleProvider(oEmbed)).value) ??
         target.fallbackTitle;
@@ -43,7 +47,7 @@ class LinkCard extends ConsumerWidget {
           // Ink over the thumbnail, which would hide it from under.
           child: TapInk(
             onTap: open,
-            child: target.isVideo
+            child: rich && target.isVideo
                 ? _VideoCard(title: title, subtitle: subtitle, target: target)
                 : _GenericCard(title: title, subtitle: subtitle),
           ),

@@ -826,6 +826,18 @@ abstract class AppLocalizations {
   /// **'Loading image…'**
   String get chatImageLoading;
 
+  /// Under the name of a picture from another site that waits for a tap, while Settings > Privacy > Load web images is off. Shown with the site's host.
+  ///
+  /// In en, this message translates to:
+  /// **'Not loaded'**
+  String get chatImageNotLoaded;
+
+  /// Button that loads a picture from another site once.
+  ///
+  /// In en, this message translates to:
+  /// **'Load'**
+  String get actionLoad;
+
   /// No description provided for @attachPhoto.
   ///
   /// In en, this message translates to:
@@ -1593,6 +1605,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeps the gateway connection alive with the screen off. Shows a quiet ongoing notification.'**
   String get settingsKeepAliveBody;
+
+  /// No description provided for @settingsPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get settingsPrivacy;
+
+  /// No description provided for @settingsLoadRemoteMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Load web images'**
+  String get settingsLoadRemoteMedia;
+
+  /// Under the Load web images switch. Loading a picture tells its site the phone's address, and a link can carry text from the conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows pictures and video previews from other sites in replies at once. Off: each loads when you tap it, so a site learns nothing until then. Pictures from your gateway always load.'**
+  String get settingsLoadRemoteMediaBody;
 
   /// Title of the ongoing notification while the app stays connected in the background. Same words as the Settings switch.
   ///

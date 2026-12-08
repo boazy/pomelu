@@ -8,6 +8,7 @@ abstract final class PreferenceKeys {
   static const String sidebarCollapsed = 'sidebar.collapsed';
   static const String notificationsEnabled = 'notifications.enabled';
   static const String keepConnectionAlive = 'notifications.keepAlive';
+  static const String loadRemoteMedia = 'chat.loadRemoteMedia';
 
   /// Set once the OS permission dialog has been shown, so the app asks at most
   /// once on its own; after that the user asks, from Settings.
