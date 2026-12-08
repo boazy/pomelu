@@ -12,6 +12,10 @@ abstract final class AppConfig {
   /// the app to the front (`pomelu://signed-in`; no handler acts on it).
   static const String deepLinkSignedInHost = 'signed-in';
 
+  /// How long a browser sign-in's code waits for the app to come back to
+  /// the front before it is redeemed anyway: under Hermes' 120 s lifetime.
+  static const Duration browserCodeLifetime = Duration(seconds: 110);
+
   /// Pre-fills the composer.
   static const String deepLinkTextParam = 'text';
 

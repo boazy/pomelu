@@ -87,8 +87,9 @@ class FakeConnectionService implements ConnectionService {
   @override
   Future<BearerCredential> signInWithBrowser(
     Uri base,
-    BrowserSignIn browser,
-  ) async {
+    BrowserSignIn browser, {
+    Future<void> Function()? beforeRedeem,
+  }) async {
     final gate = browserSignIns < browserGates.length
         ? browserGates[browserSignIns]
         : null;

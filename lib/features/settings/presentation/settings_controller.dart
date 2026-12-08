@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -183,7 +184,7 @@ class SettingsController extends _$SettingsController {
     try {
       final credential = await ref
           .read(connectionServiceProvider)
-          .signInWithBrowser(uri, browser);
+          .signInWithBrowser(uri, browser, beforeRedeem: _untilInFront);
       if (!current()) return;
       state = state.copyWith(
         signingIn: false,
@@ -219,6 +220,30 @@ class SettingsController extends _$SettingsController {
   /// A browser tab over the app: closing it returns here.
   static Future<bool> _openSignInPage(Uri url) =>
       launchUrl(url, mode: LaunchMode.inAppBrowserView);
+
+  /// Waits until the app is in front again (at most the code's lifetime).
+  /// Android cuts an app behind the browser off the network, so the code
+  /// redeemed at once fails (a DNS lookup refused); the page the browser
+  /// lands on brings the app back, and the code is redeemed then.
+  static Future<void> _untilInFront() async {
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      return;
+    }
+    final back = Completer<void>();
+    final listener = AppLifecycleListener(
+      onResume: () {
+        if (!back.isCompleted) back.complete();
+      },
+    );
+    try {
+      await back.future.timeout(
+        AppConfig.browserCodeLifetime,
+        onTimeout: () {},
+      );
+    } finally {
+      listener.dispose();
+    }
+  }
 
   /// Adopts the pasted token, for the gateway the URL names.
   void useToken() {

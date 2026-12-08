@@ -35,8 +35,13 @@ abstract interface class ConnectionService {
   });
 
   /// Sign-in on the gateway's own page in the browser (RFC 8252); the
-  /// password never reaches the app. [browser] runs this one attempt.
-  Future<BearerCredential> signInWithBrowser(Uri base, BrowserSignIn browser);
+  /// password never reaches the app. [browser] runs this one attempt; the
+  /// code it brings back is redeemed once [beforeRedeem] completes.
+  Future<BearerCredential> signInWithBrowser(
+    Uri base,
+    BrowserSignIn browser, {
+    Future<void> Function()? beforeRedeem,
+  });
 
   /// The HTTP leg, then a real socket dial that must reach `gateway.ready`.
   Future<TestResult> test(Uri base, AuthCredential cred);
@@ -117,14 +122,15 @@ class GatewayConnectionService implements ConnectionService {
   );
 
   @override
-  Future<BearerCredential> signInWithBrowser(Uri base, BrowserSignIn browser) =>
-      _withAuth(base, (auth) async {
-        final grant = await browser.authorize(auth.nativeAuthorizeUrl);
-        return auth.nativeToken(
-          code: grant.code,
-          codeVerifier: grant.codeVerifier,
-        );
-      });
+  Future<BearerCredential> signInWithBrowser(
+    Uri base,
+    BrowserSignIn browser, {
+    Future<void> Function()? beforeRedeem,
+  }) => _withAuth(base, (auth) async {
+    final grant = await browser.authorize(auth.nativeAuthorizeUrl);
+    await beforeRedeem?.call();
+    return auth.nativeToken(code: grant.code, codeVerifier: grant.codeVerifier);
+  });
 
   @override
   Future<TestResult> test(Uri base, AuthCredential cred) async {
