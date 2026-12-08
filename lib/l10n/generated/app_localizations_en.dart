@@ -907,7 +907,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivacy => 'Privacy';
 
   @override
-  String get settingsLoadRemoteMedia => 'Load web images';
+  String get settingsLoadRemoteMedia => 'Automatically load web images';
 
   @override
   String get settingsLoadRemoteMediaBody =>

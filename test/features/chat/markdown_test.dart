@@ -246,7 +246,7 @@ void main() {
     expect(asked(), 1);
   });
 
-  testWidgets('without Load web images a video link fetches nothing', (
+  testWidgets('with auto-load off a video link fetches nothing', (
     tester,
   ) async {
     final (http, asked) = titleServer();

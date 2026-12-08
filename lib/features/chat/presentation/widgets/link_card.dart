@@ -13,8 +13,8 @@ import 'markdown_links.dart';
 
 /// A link alone on its line, as a card instead of a naked URL. A video gets
 /// its thumbnail and title (a static image URL and the oEmbed document, no
-/// page fetch, no player) when Load web images is on; otherwise, and for
-/// any other host, a compact row that fetches nothing.
+/// page fetch, no player) when "Automatically load web images" is on;
+/// otherwise, and for any other host, a compact row that fetches nothing.
 class LinkCard extends ConsumerWidget {
   const LinkCard({required this.target, super.key});
 

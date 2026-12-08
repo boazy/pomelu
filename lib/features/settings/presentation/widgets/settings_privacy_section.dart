@@ -8,8 +8,8 @@ import '../../../../core/utils/l10n_ext.dart';
 import '../remote_media_setting.dart';
 import 'settings_switch_row.dart';
 
-/// Load web images: whether pictures and video previews from other sites
-/// load as a reply shows, or wait for a tap.
+/// "Automatically load web images": whether pictures and video previews
+/// from other sites load as a reply shows, or wait for a tap.
 class SettingsPrivacySection extends ConsumerWidget {
   const SettingsPrivacySection({super.key});
 

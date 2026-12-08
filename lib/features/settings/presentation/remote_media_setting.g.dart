@@ -8,27 +8,27 @@ part of 'remote_media_setting.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// "Load web images", off by default: a picture or video preview from
-/// another site in a reply loads only when tapped. Loading one tells that
-/// site the phone's address and when the reply was read, and a reply led on
-/// by text the agent read elsewhere can put conversation text in the URL
-/// itself. Pictures from the gateway are not affected.
+/// "Automatically load web images", off by default: a picture or video
+/// preview from another site in a reply loads only when tapped. Loading one
+/// tells that site the phone's address and when the reply was read, and a
+/// reply led on by text the agent read elsewhere can put conversation text
+/// in the URL itself. Pictures from the gateway are not affected.
 
 @ProviderFor(LoadRemoteMediaSetting)
 final loadRemoteMediaSettingProvider = LoadRemoteMediaSettingProvider._();
 
-/// "Load web images", off by default: a picture or video preview from
-/// another site in a reply loads only when tapped. Loading one tells that
-/// site the phone's address and when the reply was read, and a reply led on
-/// by text the agent read elsewhere can put conversation text in the URL
-/// itself. Pictures from the gateway are not affected.
+/// "Automatically load web images", off by default: a picture or video
+/// preview from another site in a reply loads only when tapped. Loading one
+/// tells that site the phone's address and when the reply was read, and a
+/// reply led on by text the agent read elsewhere can put conversation text
+/// in the URL itself. Pictures from the gateway are not affected.
 final class LoadRemoteMediaSettingProvider
     extends $NotifierProvider<LoadRemoteMediaSetting, bool> {
-  /// "Load web images", off by default: a picture or video preview from
-  /// another site in a reply loads only when tapped. Loading one tells that
-  /// site the phone's address and when the reply was read, and a reply led on
-  /// by text the agent read elsewhere can put conversation text in the URL
-  /// itself. Pictures from the gateway are not affected.
+  /// "Automatically load web images", off by default: a picture or video
+  /// preview from another site in a reply loads only when tapped. Loading one
+  /// tells that site the phone's address and when the reply was read, and a
+  /// reply led on by text the agent read elsewhere can put conversation text
+  /// in the URL itself. Pictures from the gateway are not affected.
   LoadRemoteMediaSettingProvider._()
     : super(
         from: null,
@@ -59,11 +59,11 @@ final class LoadRemoteMediaSettingProvider
 String _$loadRemoteMediaSettingHash() =>
     r'a1160cac7fcedab0671029752ea7a2428de9e62f';
 
-/// "Load web images", off by default: a picture or video preview from
-/// another site in a reply loads only when tapped. Loading one tells that
-/// site the phone's address and when the reply was read, and a reply led on
-/// by text the agent read elsewhere can put conversation text in the URL
-/// itself. Pictures from the gateway are not affected.
+/// "Automatically load web images", off by default: a picture or video
+/// preview from another site in a reply loads only when tapped. Loading one
+/// tells that site the phone's address and when the reply was read, and a
+/// reply led on by text the agent read elsewhere can put conversation text
+/// in the URL itself. Pictures from the gateway are not affected.
 
 abstract class _$LoadRemoteMediaSetting extends $Notifier<bool> {
   bool build();

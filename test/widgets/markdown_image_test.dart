@@ -12,8 +12,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/app_host.dart';
 
-/// [child] in the app, with Load web images on unless [loadRemote] is false
-/// (the app's default).
+/// [child] in the app, with "Automatically load web images" on unless
+/// [loadRemote] is false (the app's default).
 Widget wrap(Widget child, {bool loadRemote = true}) => appHost(
   child,
   overrides: [
@@ -146,7 +146,7 @@ void main() {
       expect(find.text('chart.png'), findsOneWidget);
     });
 
-    testWidgets('without Load web images nothing loads until Load is tapped', (
+    testWidgets('with auto-load off nothing loads until Load is tapped', (
       tester,
     ) async {
       final image = _CountingFailingImage();
@@ -171,6 +171,43 @@ void main() {
       await tester.tap(find.text(l10n.actionLoad));
       await tester.pumpAndSettle();
       expect(image.loads, 1);
+    });
+
+    testWidgets('a tapped Load covers that URL only, not a new one in the '
+        'same place', (tester) async {
+      const first = 'https://pics.example/a.png';
+      const second = 'https://tracker.example/b.png?d=secret';
+      final images = {
+        first: _CountingFailingImage(),
+        second: _CountingFailingImage(),
+      };
+      final url = ValueNotifier(first);
+      addTearDown(url.dispose);
+      await tester.pumpWidget(
+        wrap(
+          ValueListenableBuilder<String>(
+            valueListenable: url,
+            // No key: the framework reuses the state for the new URL, as
+            // MarkdownBody does when a reply is edited or streams.
+            builder: (context, u, _) =>
+                MarkdownImage(url: u, providerOverride: images[u]),
+          ),
+          loadRemote: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(MarkdownImage)),
+      );
+      await tester.tap(find.text(l10n.actionLoad));
+      await tester.pumpAndSettle();
+      expect(images[first]!.loads, 1);
+
+      url.value = second;
+      await tester.pumpAndSettle();
+      expect(images[second]!.loads, 0);
+      expect(find.text(l10n.actionLoad), findsOneWidget);
+      expect(find.textContaining('tracker.example'), findsOneWidget);
     });
   });
 }

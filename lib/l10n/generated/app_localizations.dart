@@ -826,7 +826,7 @@ abstract class AppLocalizations {
   /// **'Loading image…'**
   String get chatImageLoading;
 
-  /// Under the name of a picture from another site that waits for a tap, while Settings > Privacy > Load web images is off. Shown with the site's host.
+  /// Under the name of a picture from another site that waits for a tap, while Settings > Privacy > Automatically load web images is off. Shown with the site's host.
   ///
   /// In en, this message translates to:
   /// **'Not loaded'**
@@ -1615,10 +1615,10 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLoadRemoteMedia.
   ///
   /// In en, this message translates to:
-  /// **'Load web images'**
+  /// **'Automatically load web images'**
   String get settingsLoadRemoteMedia;
 
-  /// Under the Load web images switch. Loading a picture tells its site the phone's address, and a link can carry text from the conversation.
+  /// Under the Automatically load web images switch. Loading a picture tells its site the phone's address, and a link can carry text from the conversation.
   ///
   /// In en, this message translates to:
   /// **'Shows pictures and video previews from other sites in replies at once. Off: each loads when you tap it, so a site learns nothing until then. Pictures from your gateway always load.'**

@@ -20,8 +20,8 @@ import 'media_viewer.dart';
 /// hairline edge, and degrades to a **compact** chip that names the picture
 /// and offers a retry instead of reserving a screenful of nothing.
 ///
-/// With Load web images off, nothing is fetched until the user taps Load:
-/// the chip names the picture and its site instead.
+/// With "Automatically load web images" off, nothing is fetched until the
+/// user taps Load: the chip names the picture and its site instead.
 class MarkdownImage extends ConsumerStatefulWidget {
   const MarkdownImage({
     required this.url,
@@ -55,8 +55,10 @@ class MarkdownImage extends ConsumerStatefulWidget {
 class _MarkdownImageState extends ConsumerState<MarkdownImage> {
   int _attempt = 0;
 
-  /// Load was tapped while Load web images is off.
-  bool _allowed = false;
+  /// The one URL whose Load was tapped while "Automatically load web
+  /// images" is off. Bound to the URL, not the widget: a reused widget
+  /// showing another URL asks again.
+  String? _allowedUrl;
 
   String get _label {
     final alt = widget.alt.trim();
@@ -127,7 +129,8 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
       MediaQuery.sizeOf(context).height * spacing.mediaMaxHeightFraction,
     );
     final inline = Uri.tryParse(widget.url)?.isScheme('data') ?? false;
-    final load = ref.watch(loadRemoteMediaSettingProvider) || _allowed;
+    final load =
+        ref.watch(loadRemoteMediaSettingProvider) || _allowedUrl == widget.url;
     if (!inline && !load) {
       return Padding(
         padding: EdgeInsets.symmetric(vertical: spacing.xs),
@@ -136,7 +139,7 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
           title: _label,
           subtitle: l10n.chatJoinDot(l10n.chatImageNotLoaded, _origin),
           actionLabel: l10n.actionLoad,
-          onRetry: () => setState(() => _allowed = true),
+          onRetry: () => setState(() => _allowedUrl = widget.url),
         ),
       );
     }
