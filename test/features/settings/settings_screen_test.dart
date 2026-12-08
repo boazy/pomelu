@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hermes/app/routes.dart';
+import 'package:hermes/core/config/app_config.dart';
 import 'package:hermes/core/platform/platform_info.dart';
 import 'package:hermes/core/storage/key_value_store.dart';
 import 'package:hermes/core/storage/secret_store.dart';
@@ -19,6 +20,7 @@ import 'package:hermes/features/settings/presentation/connect_guide_page.dart';
 import 'package:hermes/features/settings/presentation/settings_controller.dart';
 import 'package:hermes/features/settings/presentation/settings_screen.dart';
 import 'package:hermes/features/settings/presentation/widgets/settings_about_section.dart';
+import 'package:hermes/features/settings/presentation/widgets/settings_notifications_section.dart';
 import 'package:hermes/hermes/auth/auth_credential.dart';
 import 'package:hermes/hermes/auth/hermes_auth.dart';
 import 'package:hermes/hermes/hermes_failure.dart';
@@ -32,7 +34,9 @@ import 'settings_harness.dart';
 
 const _phone = Size(360, 800);
 const _fold = Size(840, 900);
-const _url = 'http://gw.lan:9119';
+const _url = 'https://gw.lan:9119';
+const _invalidUrl =
+    'Enter a valid https:// URL. This app does not connect over plain http://';
 
 /// What the OS says about notifications, and what the user did about it.
 class _Notifications extends Fake implements NotificationGateway {
@@ -141,7 +145,7 @@ void main() {
     final widget = tester.widget<TextField>(url);
     expect(widget.controller?.text, isEmpty);
     expect(widget.decoration?.hintText, 'https://hermes.example.com');
-    await tester.enterText(url, 'http://ada:lovelace@gw.lan:9119');
+    await tester.enterText(url, 'https://ada:lovelace@gw.lan:9119');
     await tester.pump();
     expect(
       find.text(
@@ -152,26 +156,39 @@ void main() {
     );
     await tester.enterText(url, 'not a url');
     await tester.pump();
-    expect(find.text('Enter a valid http(s) URL'), findsOneWidget);
+    expect(find.text(_invalidUrl), findsOneWidget);
   });
 
-  testWidgets('http to the internet warns, and a password asks first', (
-    tester,
-  ) async {
+  testWidgets('http to a host off this phone is refused and cannot be '
+      'saved', (tester) async {
+    final url = find.byWidgetPredicate(
+      (w) => w is TextField && w.keyboardType == TextInputType.url,
+    );
+    VoidCallback? action(String label) => tester
+        .widget<FormButtonRow>(find.widgetWithText(FormButtonRow, label))
+        .onPressed;
     await pumpScreen(tester, url: 'http://hermes.example.com');
-    expect(find.textContaining('Not encrypted.'), findsOneWidget);
-    await tester.enterText(field('username'), 'ada');
-    await tester.enterText(field('password'), 'lovelace');
-    await tester.pump();
-    final signIn = find.widgetWithText(FormButtonRow, 'Sign in');
-    await tapAndSettle(tester, signIn);
-    expect(find.text('Send the password unencrypted?'), findsOneWidget);
-    await tapAndSettle(tester, find.text('Cancel'));
-    expect(service.signIns, 0, reason: 'nothing went out');
-    await tapAndSettle(tester, signIn);
-    await tapAndSettle(tester, find.text('Send anyway'));
-    expect(service.signIns, 1);
-    expect(find.text('Signed in as ada'), findsOneWidget);
+    expect(find.text(_invalidUrl), findsOneWidget);
+    expect(find.textContaining('Not encrypted.'), findsNothing);
+    expect(action('Save and connect'), isNull);
+    expect(action('Test connection'), isNull);
+    for (final address in [
+      'http://192.168.1.10:9119',
+      'http://box.tail1234.ts.net',
+    ]) {
+      await tester.enterText(url, address);
+      await tester.pump(AppConfig.urlProbeDebounce * 2);
+      expect(find.text(_invalidUrl), findsOneWidget, reason: address);
+      expect(action('Save and connect'), isNull, reason: address);
+    }
+    expect(service.probeCalls, 0, reason: 'nothing went out');
+    // This phone itself, and https anywhere, can be saved.
+    for (final address in ['http://127.0.0.1:9119', _url]) {
+      await tester.enterText(url, address);
+      await tester.pump();
+      expect(find.text(_invalidUrl), findsNothing, reason: address);
+      expect(action('Save and connect'), isNotNull, reason: address);
+    }
   });
 
   testWidgets('the line under the address says what the gateway is', (
@@ -297,9 +314,13 @@ void main() {
     await tapAndSettle(tester, find.text('Open settings'));
     expect(notifications.settingsOpened, 1);
     await tapAndSettle(tester, find.text('Notify me'));
+    // The notification switches only; the Privacy section has one too.
     List<bool> values() => [
       for (final s in tester.widgetList<SwitchListTile>(
-        find.byType(SwitchListTile),
+        find.descendant(
+          of: find.byType(SettingsNotificationsSection),
+          matching: find.byType(SwitchListTile),
+        ),
       ))
         s.value,
     ];

@@ -35,7 +35,7 @@ void main() {
   });
 
   const signedIn = <String, Object>{
-    PreferenceKeys.gatewayUrl: 'http://gw.lan:9119',
+    PreferenceKeys.gatewayUrl: 'https://gw.lan:9119',
     PreferenceKeys.gatewayAuthMode: 'basic',
     PreferenceKeys.gatewayUsername: 'ada',
   };
@@ -56,7 +56,7 @@ void main() {
 
     await container
         .read(gatewayConfigProvider.notifier)
-        .save(config.copyWith(url: 'http://other.lan:9119'));
+        .save(config.copyWith(url: 'https://other.lan:9119'));
     await pumpEventQueue();
 
     expect(gateway.clearedAll, 1);
@@ -67,7 +67,7 @@ void main() {
     final config = container.read(gatewayConfigProvider)!;
 
     expect(
-      sameAccount(config, config.copyWith(url: 'http://GW.lan:9119/')),
+      sameAccount(config, config.copyWith(url: 'https://GW.lan:9119/')),
       isTrue,
     );
     expect(sameAccount(config, null), isFalse);

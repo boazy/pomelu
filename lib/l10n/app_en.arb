@@ -16,7 +16,7 @@
   "settingsGatewaySection": "Remote gateway",
   "settingsGatewayUrl": "Gateway URL",
   "settingsGatewayUrlHint": "https://hermes.example.com",
-  "settingsGatewayUrlInvalid": "Enter a valid http(s) URL",
+  "settingsGatewayUrlInvalid": "Enter a valid https:// URL. This app does not connect over plain http://",
   "settingsNotEncrypted": "Not encrypted. This address sends everything, your password and messages too, readable over the internet. Use https:// if the gateway has it.",
   "@settingsNotEncrypted": {"description": "Warning under the URL field while the address is plain http:// to a host on the internet (not this phone, a local network or a tailnet)."},
   "settingsNotEncryptedConfirmTitle": "Send the password unencrypted?",

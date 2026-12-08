@@ -175,7 +175,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsGatewayUrlInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Enter a valid http(s) URL'**
+  /// **'Enter a valid https:// URL. This app does not connect over plain http://'**
   String get settingsGatewayUrlInvalid;
 
   /// Warning under the URL field while the address is plain http:// to a host on the internet (not this phone, a local network or a tailnet).

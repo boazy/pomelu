@@ -18,16 +18,19 @@ abstract class GatewayConfig with _$GatewayConfig {
     @Default('') String username,
   }) = _GatewayConfig;
 
-  /// The gateway's base URL, or null when [url] is not one: http(s) with a
-  /// host, and no `user:password@`. Credentials in a URL would be stored and
-  /// logged in clear; the sign-in form is the place for them (see
-  /// [hasUserInfo]). An address typed without a scheme gets one (see
-  /// [withDefaultScheme]).
+  /// The gateway's base URL, or null when [url] is not one: https (plain
+  /// http only to this phone itself) with a host, and no `user:password@`.
+  /// Credentials in a URL would be stored and logged in clear; the sign-in
+  /// form is the place for them (see [hasUserInfo]). An address typed
+  /// without a scheme gets one (see [withDefaultScheme]).
   Uri? get uri {
     if (url.trim().contains(RegExp(r'\s'))) return null;
     final u = Uri.tryParse(withDefaultScheme(url));
     if (u == null || !u.hasAuthority || u.host.isEmpty) return null;
-    if (u.scheme != 'http' && u.scheme != 'https') return null;
+    // This build talks to the gateway over https only; plain http stays
+    // allowed to loopback, which never leaves the phone.
+    final loopback = classifyHost(u.host) == HostReach.loopback;
+    if (u.scheme != 'https' && !(u.scheme == 'http' && loopback)) return null;
     if (u.userInfo.isNotEmpty) return null;
     return u;
   }

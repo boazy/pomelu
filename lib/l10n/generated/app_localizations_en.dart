@@ -49,7 +49,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGatewayUrlHint => 'https://hermes.example.com';
 
   @override
-  String get settingsGatewayUrlInvalid => 'Enter a valid http(s) URL';
+  String get settingsGatewayUrlInvalid =>
+      'Enter a valid https:// URL. This app does not connect over plain http://';
 
   @override
   String get settingsNotEncrypted =>

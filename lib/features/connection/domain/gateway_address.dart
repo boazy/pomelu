@@ -56,12 +56,10 @@ HostReach classifyHost(String host) {
 bool sendsInClearOverInternet(Uri uri) =>
     uri.scheme == 'http' && classifyHost(uri.host) == HostReach.public;
 
-/// [input] with `http://` for a loopback or private host, `https://` for
-/// any other, when it names no scheme.
+/// [input] with `https://` when it names no scheme. This build sends
+/// nothing in clear, even to a local network or a tailnet host.
 String withDefaultScheme(String input) {
   final text = input.trim();
   if (text.isEmpty || text.contains('://')) return text;
-  final host = Uri.tryParse('http://$text')?.host ?? '';
-  final scheme = classifyHost(host) == HostReach.public ? 'https' : 'http';
-  return '$scheme://$text';
+  return 'https://$text';
 }

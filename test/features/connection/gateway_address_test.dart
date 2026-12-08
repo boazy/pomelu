@@ -38,38 +38,55 @@ void main() {
     expect(clear('http://[::1]:9119'), isFalse);
   });
 
-  test('a missing scheme is http for a local host, https otherwise', () {
+  test('a missing scheme is https, for local and tailnet hosts too', () {
     expect(withDefaultScheme(' http://a.example.com '), 'http://a.example.com');
     expect(withDefaultScheme(''), '');
-    expect(withDefaultScheme('nas.local:9119'), 'http://nas.local:9119');
-    expect(withDefaultScheme('[fd00::1]:9119'), 'http://[fd00::1]:9119');
+    expect(withDefaultScheme('nas.local:9119'), 'https://nas.local:9119');
+    expect(withDefaultScheme('[fd00::1]:9119'), 'https://[fd00::1]:9119');
+    expect(
+      withDefaultScheme('hermes.tail1234.ts.net'),
+      'https://hermes.tail1234.ts.net',
+    );
     expect(
       withDefaultScheme('hermes.example.com/x'),
       'https://hermes.example.com/x',
     );
   });
 
-  test('GatewayConfig.uri takes http(s) with a host and nothing else', () {
+  test('GatewayConfig.uri takes https with a host and nothing else', () {
     GatewayConfig c(String url) => GatewayConfig(url: url);
     expect(c(' https://gw.example.com/hermes ').uri, isNotNull);
     expect(
       c('100.101.102.103:9119').uri.toString(),
-      'http://100.101.102.103:9119',
+      'https://100.101.102.103:9119',
+    );
+    expect(
+      c('hermes.tail1234.ts.net').uri.toString(),
+      'https://hermes.tail1234.ts.net',
     );
     for (final bad in [
       'ftp://gw.lan',
-      'http://',
-      'http://:9119',
+      'https://',
+      'https://:9119',
       'not a url',
+      // Plain http is refused for every host off the phone, local and
+      // tailnet included.
+      'http://gw.example.com',
+      'http://192.168.1.10:9119',
+      'http://box.tail1234.ts.net',
+      'HTTP://box.tail1234.ts.net',
     ]) {
       expect(c(bad).uri, isNull, reason: bad);
     }
+    // Loopback never leaves the phone.
+    for (final local in ['http://127.0.0.1:9119', 'http://localhost:9119']) {
+      expect(c(local).uri, isNotNull, reason: local);
+    }
     // Credentials in the address would be stored and logged in clear.
-    expect(c('http://ada:lovelace@gw.lan:9119').uri, isNull);
+    expect(c('https://ada:lovelace@gw.lan:9119').uri, isNull);
     expect(c('https://ada@gw.lan').hasUserInfo, isTrue);
     expect(c('not a url').hasUserInfo, isFalse);
-    expect(c(' http://GW.Lan:9119/ ').normalizedUrl, 'http://gw.lan:9119');
-    expect(c('http://8.8.8.8:9119').insecure, isTrue);
-    expect(c('http://box.tail1234.ts.net').insecure, isFalse);
+    expect(c(' https://GW.Lan:9119/ ').normalizedUrl, 'https://gw.lan:9119');
+    expect(c('http://8.8.8.8:9119').insecure, isFalse);
   });
 }
