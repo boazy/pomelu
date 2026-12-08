@@ -8,6 +8,10 @@ abstract final class AppConfig {
   static const String deepLinkChatHost = 'chat';
   static const String deepLinkProfileParam = 'profile';
 
+  /// Where the browser sign-in page sends the user back to: it only brings
+  /// the app to the front (`pomelu://signed-in`; no handler acts on it).
+  static const String deepLinkSignedInHost = 'signed-in';
+
   /// Pre-fills the composer.
   static const String deepLinkTextParam = 'text';
 

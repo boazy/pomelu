@@ -30,33 +30,49 @@ typedef BrowserGrant = ({String code, String codeVerifier});
 /// without this attempt's `state` is turned away.
 class BrowserSignIn {
   /// An attempt that opens pages with [open] and waits at most [timeout]
-  /// for the browser to come back.
+  /// for the browser to come back. With [returnTo] (an app link) the page
+  /// the browser lands on hands the user back to the app at once, with a
+  /// link to tap where the browser asks first.
   BrowserSignIn({
     required this._open,
     this._timeout = const Duration(minutes: 10),
+    this._returnTo,
     Random? random,
   }) : _random = random ?? Random.secure();
 
   final UrlOpener _open;
   final Duration _timeout;
+  final Uri? _returnTo;
   final Random _random;
   HttpServer? _server;
   bool _cancelled = false;
 
   /// The page the browser lands on at the listener.
-  static const String _donePage = '''
-<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pomelu</title></head><body style="font-family:sans-serif;margin:2em">
-<h1>Signed in</h1><p>Return to Pomelu.</p></body></html>
-''';
+  String get _donePage {
+    final back = _returnTo;
+    if (back == null) return _page('Signed in', 'Return to Pomelu.');
+    final href = const HtmlEscape(HtmlEscapeMode.attribute)
+        .convert(back.toString());
+    return _page(
+      'Signed in',
+      '<a href="$href">Return to Pomelu</a>',
+      script: 'location.replace(${jsonEncode(back.toString())});',
+    );
+  }
 
-  static const String _failedPage = '''
-<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pomelu</title></head><body style="font-family:sans-serif;margin:2em">
-<h1>Sign-in failed</h1><p>Return to Pomelu and try again.</p></body></html>
-''';
+  static final String _failedPage = _page(
+    'Sign-in failed',
+    'Return to Pomelu and try again.',
+  );
+
+  static String _page(String title, String body, {String? script}) =>
+      '<!doctype html><html><head><meta charset="utf-8">'
+      ' <meta name="viewport" content="width=device-width,initial-scale=1">'
+      ' <title>Pomelu</title></head>'
+      ' <body style="font-family:sans-serif;margin:2em">'
+      ' <h1>$title</h1><p>$body</p>'
+      '${script == null ? '' : ' <script>$script</script>'}'
+      ' </body></html>';
 
   /// Opens [authorizeUrl] and waits for the browser to bring a code back.
   ///

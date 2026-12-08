@@ -252,15 +252,56 @@ void main() {
   testWidgets('while the browser sign-in runs, the page says so and offers '
       'Cancel', (tester) async {
     service.probeResult = browserProbe;
-    service.signInGate = Completer<void>();
+    service.browserGates.add(Completer<void>());
     await pumpScreen(tester);
     await tester.tap(find.text('Sign in with browser'));
     await tester.pump();
     expect(find.text('Finish signing in in the browser'), findsOneWidget);
     expect(find.widgetWithText(FormButtonRow, 'Cancel'), findsOneWidget);
-    service.signInGate!.complete();
+    service.browserGates.single.complete();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Signed in as ada'), findsOneWidget);
+  });
+
+  testWidgets('Cancel drops an attempt whose token exchange already ran, '
+      'and a late answer leaves a newer attempt alone', (tester) async {
+    service.probeResult = browserProbe;
+    // Past the listener: each answer waits for its own gate.
+    service.browserGates.addAll([Completer<void>(), Completer<void>()]);
+    await pumpScreen(tester);
+    await tester.tap(find.text('Sign in with browser'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FormButtonRow, 'Cancel'));
+    await tester.pump();
+    // Free again at once.
+    expect(find.text('Finish signing in in the browser'), findsNothing);
+    await tester.tap(find.text('Sign in with browser'));
+    await tester.pump();
+    expect(service.browserSignIns, 2);
+    // The cancelled attempt answers late: nothing of it lands.
+    service.browserGates.first.complete();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Signed in as ada'), findsNothing);
+    expect(find.text('Finish signing in in the browser'), findsOneWidget);
+    service.browserGates.last.complete();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Signed in as ada'), findsOneWidget);
+  });
+
+  testWidgets('a cancelled attempt that answers late signs nobody in', (
+    tester,
+  ) async {
+    service.probeResult = browserProbe;
+    service.browserGates.add(Completer<void>());
+    await pumpScreen(tester);
+    await tester.tap(find.text('Sign in with browser'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FormButtonRow, 'Cancel'));
+    await tester.pump();
+    service.browserGates.single.complete();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Signed in as ada'), findsNothing);
+    expect(find.text('Sign in with browser'), findsOneWidget);
   });
 
   testWidgets('the test result, and a token field once a test failed', (

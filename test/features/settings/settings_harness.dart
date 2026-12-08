@@ -50,6 +50,10 @@ class FakeConnectionService implements ConnectionService {
   int probeCalls = 0;
   int signIns = 0;
   int browserSignIns = 0;
+
+  /// One gate per browser sign-in, in order: the answer of each attempt
+  /// (its token exchange, past the listener) waits for its own gate.
+  final List<Completer<void>> browserGates = [];
   Uri lastProbeUri = Uri();
 
   @override
@@ -85,8 +89,11 @@ class FakeConnectionService implements ConnectionService {
     Uri base,
     BrowserSignIn browser,
   ) async {
+    final gate = browserSignIns < browserGates.length
+        ? browserGates[browserSignIns]
+        : null;
     browserSignIns++;
-    await signInGate?.future;
+    await gate?.future;
     if (signInError case final e?) throwInjected(e);
     return const BearerCredential(accessToken: 'at-browser', username: 'ada');
   }

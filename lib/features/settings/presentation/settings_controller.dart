@@ -53,7 +53,7 @@ class SettingsController extends _$SettingsController {
     ref.onDispose(() {
       _debounce?.cancel();
       _epoch++;
-      unawaited(_browser?.cancel());
+      _dropBrowserSignIn();
     });
     final config = ref.read(gatewayConfigProvider);
     final credential = ref.read(credentialProvider);
@@ -76,7 +76,7 @@ class SettingsController extends _$SettingsController {
         saved != null &&
         GatewayConfig(url: value).normalizedUrl == saved.normalizedUrl;
     _epoch++;
-    unawaited(_browser?.cancel());
+    _dropBrowserSignIn();
     state = state
         .copyWith(
           url: value,
@@ -160,36 +160,61 @@ class SettingsController extends _$SettingsController {
 
   /// Sign-in on the gateway's own page in a browser tab (RFC 8252 with
   /// PKCE): the password is typed there, or filled by the browser's
-  /// password manager, and never reaches the app. Cancelling, or leaving
-  /// the page, stops waiting without an error.
+  /// password manager, and never reaches the app.
+  ///
+  /// Only the current attempt touches the form: after [cancelBrowserSignIn],
+  /// a new URL or a newer attempt, a late answer of this one (a token
+  /// exchange already under way, say) is dropped, credential and busy flag
+  /// alike.
   Future<void> signInWithBrowser() async {
     final uri = _uri;
     if (uri == null || state.signingIn) return;
-    final browser = BrowserSignIn(open: _openSignInPage);
+    final epoch = _epoch;
+    final browser = BrowserSignIn(
+      open: _openSignInPage,
+      returnTo: Uri(
+        scheme: AppConfig.deepLinkScheme,
+        host: AppConfig.deepLinkSignedInHost,
+      ),
+    );
     _browser = browser;
-    state = state.copyWith(testResult: null);
-    await _run('browser sign-in', (s, on) => s.copyWith(signingIn: on), (
-      _,
-    ) async {
-      try {
-        final credential = await ref
-            .read(connectionServiceProvider)
-            .signInWithBrowser(uri, browser);
-        return (SettingsFormState s) => s.copyWith(
-          pendingCredential: credential,
-          username: credential.username,
-          signedInAs: credential.username.isEmpty ? null : credential.username,
-        );
-      } on CancelledFailure {
-        return (SettingsFormState s) => s;
-      } finally {
-        if (identical(_browser, browser)) _browser = null;
-      }
-    });
+    bool current() => !_stale(epoch) && identical(_browser, browser);
+    state = state.copyWith(signingIn: true, testResult: null, error: null);
+    try {
+      final credential = await ref
+          .read(connectionServiceProvider)
+          .signInWithBrowser(uri, browser);
+      if (!current()) return;
+      state = state.copyWith(
+        signingIn: false,
+        pendingCredential: credential,
+        username: credential.username,
+        signedInAs: credential.username.isEmpty ? null : credential.username,
+      );
+    } on CancelledFailure {
+      if (current()) state = state.copyWith(signingIn: false);
+    } on Object catch (e, st) {
+      log.w('browser sign-in failed', error: safeErrorText(e), stackTrace: st);
+      if (current()) state = state.copyWith(signingIn: false, error: e);
+    } finally {
+      if (identical(_browser, browser)) _browser = null;
+    }
   }
 
-  /// Stops waiting for the browser.
-  void cancelBrowserSignIn() => unawaited(_browser?.cancel());
+  /// Gives up on the browser sign-in: the form is free again at once, and
+  /// whatever the attempt still brings back is dropped.
+  void cancelBrowserSignIn() {
+    if (_browser == null) return;
+    _dropBrowserSignIn();
+    state = state.copyWith(signingIn: false);
+  }
+
+  /// Retires the current browser attempt; it no longer touches the form.
+  void _dropBrowserSignIn() {
+    final browser = _browser;
+    _browser = null;
+    unawaited(browser?.cancel());
+  }
 
   /// A browser tab over the app: closing it returns here.
   static Future<bool> _openSignInPage(Uri url) =>
