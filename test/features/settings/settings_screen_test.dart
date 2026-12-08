@@ -236,6 +236,33 @@ void main() {
     expect(field('password'), findsOneWidget);
   });
 
+  testWidgets('a gateway with browser sign-in asks for no password here', (
+    tester,
+  ) async {
+    service.probeResult = browserProbe;
+    await pumpScreen(tester);
+    expect(field('password'), findsNothing);
+    expect(field('username'), findsNothing);
+    await tapAndSettle(tester, find.text('Sign in with browser'));
+    expect(service.browserSignIns, 1);
+    expect(service.signIns, 0);
+    expect(find.text('Signed in as ada'), findsOneWidget);
+  });
+
+  testWidgets('while the browser sign-in runs, the page says so and offers '
+      'Cancel', (tester) async {
+    service.probeResult = browserProbe;
+    service.signInGate = Completer<void>();
+    await pumpScreen(tester);
+    await tester.tap(find.text('Sign in with browser'));
+    await tester.pump();
+    expect(find.text('Finish signing in in the browser'), findsOneWidget);
+    expect(find.widgetWithText(FormButtonRow, 'Cancel'), findsOneWidget);
+    service.signInGate!.complete();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Signed in as ada'), findsOneWidget);
+  });
+
   testWidgets('the test result, and a token field once a test failed', (
     tester,
   ) async {

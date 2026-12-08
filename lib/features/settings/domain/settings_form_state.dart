@@ -84,8 +84,12 @@ abstract class SettingsFormState with _$SettingsFormState {
   bool get gatewayTooOld =>
       reachable && isGatewayTooOld(probe?.status?.version ?? '');
 
+  /// Gated, and signs in through the browser: no password in the app.
+  bool get browserSignIn => gated && (probe?.browserSignIn ?? false);
+
   /// Gated by a provider this app cannot drive.
-  bool get authUnsupported => gated && probe?.passwordProvider == null;
+  bool get authUnsupported =>
+      gated && !browserSignIn && probe?.passwordProvider == null;
 
   CredentialKind get credentialKind => switch (effectiveCredential) {
     BearerCredential() => CredentialKind.user,

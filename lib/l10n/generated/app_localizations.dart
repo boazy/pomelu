@@ -280,6 +280,18 @@ abstract class AppLocalizations {
   /// **'Signing in…'**
   String get settingsSigningIn;
 
+  /// Button that opens the gateway's own sign-in page in a browser tab; the password is typed there, not in the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with browser'**
+  String get settingsSignInBrowser;
+
+  /// Status line while the app waits for the browser to come back from the gateway's sign-in page.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish signing in in the browser'**
+  String get settingsSignInBrowserWaiting;
+
   /// No description provided for @settingsSignOut.
   ///
   /// In en, this message translates to:
@@ -1071,6 +1083,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The gateway sent something this app did not understand'**
   String get errorProtocol;
+
+  /// No description provided for @errorBrowserMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No browser could open the sign-in page'**
+  String get errorBrowserMissing;
+
+  /// No description provided for @errorBrowserTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser sign-in took too long. Try again.'**
+  String get errorBrowserTimedOut;
+
+  /// No description provided for @errorBrowserRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The gateway did not complete the sign-in. Try again.'**
+  String get errorBrowserRefused;
 
   /// Failure sentence for an error the gateway reported. {message} is its own text.
   ///

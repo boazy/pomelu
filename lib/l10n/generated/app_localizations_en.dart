@@ -111,6 +111,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSigningIn => 'Signing in…';
 
   @override
+  String get settingsSignInBrowser => 'Sign in with browser';
+
+  @override
+  String get settingsSignInBrowserWaiting => 'Finish signing in in the browser';
+
+  @override
   String get settingsSignOut => 'Sign out';
 
   @override
@@ -614,6 +620,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorProtocol =>
       'The gateway sent something this app did not understand';
+
+  @override
+  String get errorBrowserMissing => 'No browser could open the sign-in page';
+
+  @override
+  String get errorBrowserTimedOut =>
+      'The browser sign-in took too long. Try again.';
+
+  @override
+  String get errorBrowserRefused =>
+      'The gateway did not complete the sign-in. Try again.';
 
   @override
   String errorServer(String message) {

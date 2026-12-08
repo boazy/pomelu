@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../../core/config/app_config.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../hermes/auth/auth_credential.dart';
+import '../../../hermes/auth/browser_sign_in.dart';
 import '../../../hermes/auth/hermes_auth.dart';
 import '../../../hermes/client/connection_state.dart';
 import '../../../hermes/client/hermes_client.dart';
@@ -32,6 +33,10 @@ abstract interface class ConnectionService {
     required String username,
     required String password,
   });
+
+  /// Sign-in on the gateway's own page in the browser (RFC 8252); the
+  /// password never reaches the app. [browser] runs this one attempt.
+  Future<BearerCredential> signInWithBrowser(Uri base, BrowserSignIn browser);
 
   /// The HTTP leg, then a real socket dial that must reach `gateway.ready`.
   Future<TestResult> test(Uri base, AuthCredential cred);
@@ -110,6 +115,16 @@ class GatewayConnectionService implements ConnectionService {
       password: password,
     ),
   );
+
+  @override
+  Future<BearerCredential> signInWithBrowser(Uri base, BrowserSignIn browser) =>
+      _withAuth(base, (auth) async {
+        final grant = await browser.authorize(auth.nativeAuthorizeUrl);
+        return auth.nativeToken(
+          code: grant.code,
+          codeVerifier: grant.codeVerifier,
+        );
+      });
 
   @override
   Future<TestResult> test(Uri base, AuthCredential cred) async {

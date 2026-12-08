@@ -7,6 +7,8 @@ abstract final class HermesPaths {
   static const String ws = 'api/ws';
   static const String authProviders = 'api/auth/providers';
   static const String passwordLogin = 'auth/password-login';
+  static const String nativeAuthorize = 'auth/native/authorize';
+  static const String nativeToken = 'auth/native/token';
   static const String nativeRefresh = 'auth/native/refresh';
   static const String wsTicket = 'api/auth/ws-ticket';
   static const String audioTranscribe = 'api/audio/transcribe';
@@ -166,6 +168,10 @@ abstract final class HermesProtocol {
   static const String botsMetaKey = 'hermes-bots';
   static const String avatarAsset = 'avatar';
   static const String basicProvider = 'basic';
+
+  /// The `auth_flows` entry of a gateway that signs native apps in through
+  /// the browser (RFC 8252: `/auth/native/authorize`, then `…/token`).
+  static const String nativePkceFlow = 'native_pkce';
   static const String imageRefPrefix = '@image:';
   static const String mediaLinePrefix = 'MEDIA:';
   static const String actionGatewayRestart = 'gateway-restart';

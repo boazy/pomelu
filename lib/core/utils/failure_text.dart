@@ -20,6 +20,11 @@ String failureTextFor(AppLocalizations l10n, Object error) => switch (error) {
   GatewayTooOldFailure(:final version, :final minimum) =>
     l10n.errorGatewayTooOld(version, minimum),
   ProtocolFailure() => l10n.errorProtocol,
+  BrowserSignInFailure(:final problem) => switch (problem) {
+    BrowserSignInProblem.noBrowser => l10n.errorBrowserMissing,
+    BrowserSignInProblem.timedOut => l10n.errorBrowserTimedOut,
+    BrowserSignInProblem.refused => l10n.errorBrowserRefused,
+  },
   SessionBusyFailure(:final openElsewhere) =>
     openElsewhere ? l10n.errorChatOpenElsewhere : l10n.errorGatewayFull,
   ServerFailure(:final message) when message.trim().isNotEmpty =>

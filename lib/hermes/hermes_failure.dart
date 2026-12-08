@@ -25,6 +25,7 @@ sealed class HermesFailure implements Exception {
     NotSupportedFailure() => 'NotSupportedFailure',
     GatewayTooOldFailure() => 'GatewayTooOldFailure',
     CancelledFailure() => 'CancelledFailure',
+    BrowserSignInFailure() => 'BrowserSignInFailure',
   };
 
   @override
@@ -145,4 +146,25 @@ final class GatewayTooOldFailure extends HermesFailure {
 final class CancelledFailure extends HermesFailure {
   /// A cancellation.
   const CancelledFailure([super.message = 'cancelled']);
+}
+
+/// Why a browser sign-in ended without a code.
+enum BrowserSignInProblem {
+  /// No app could open the gateway's sign-in page.
+  noBrowser,
+
+  /// The browser did not come back in time.
+  timedOut,
+
+  /// The gateway sent the browser back with an error instead of a code.
+  refused,
+}
+
+/// A browser sign-in (RFC 8252) that did not finish.
+final class BrowserSignInFailure extends HermesFailure {
+  /// A failure for [problem].
+  const BrowserSignInFailure(this.problem, [super.message = 'browser sign-in']);
+
+  /// What went wrong.
+  final BrowserSignInProblem problem;
 }

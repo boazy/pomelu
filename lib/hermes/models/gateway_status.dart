@@ -17,6 +17,9 @@ abstract class GatewayStatus with _$GatewayStatus {
     @JsonKey(name: 'auth_providers')
     @LooseStringList()
     List<String>? authProviders,
+
+    /// How a client may sign in: `cookie`, `native_pkce`.
+    @JsonKey(name: 'auth_flows') @LooseStringList() List<String>? authFlows,
   }) = _GatewayStatus;
 
   factory GatewayStatus.fromJson(Map<String, dynamic> json) =>

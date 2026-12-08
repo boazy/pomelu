@@ -152,6 +152,45 @@ class HermesAuth {
     );
   }
 
+  /// The gateway's sign-in page for a native app (RFC 8252): after the
+  /// login it sends the browser to [redirectUri] with a one-time code for
+  /// [codeChallenge] (S256) and [state].
+  Uri nativeAuthorizeUrl({
+    required String codeChallenge,
+    required Uri redirectUri,
+    required String state,
+  }) => _http.resolve(HermesPaths.nativeAuthorize, {
+    'code_challenge': codeChallenge,
+    'code_challenge_method': 'S256',
+    'redirect_uri': redirectUri.toString(),
+    'state': state,
+  });
+
+  /// Redeems the browser's one-time [code] with the PKCE [codeVerifier]:
+  /// a bearer pair this gateway renews at `/auth/native/refresh`.
+  Future<BearerCredential> nativeToken({
+    required String code,
+    required String codeVerifier,
+  }) async {
+    final json = await _http.json(
+      'POST',
+      HermesPaths.nativeToken,
+      body: {'code': code, 'code_verifier': codeVerifier},
+      auth: false,
+    );
+    final issued = parseObject(json, TokenRefresh.fromJson, what: 'sign-in');
+    final at = issued.accessToken;
+    if (at.isEmpty) throw const ProtocolFailure('sign-in returned no token');
+    return BearerCredential(
+      accessToken: at,
+      refreshToken: issued.refreshToken,
+      provider: issued.provider ?? '',
+      expiresAt: issued.expiresAt ?? expiryFromToken(at),
+      username: json['user_id']?.toString() ?? '',
+      origin: _origin,
+    );
+  }
+
   /// Rotates the tokens. A 401 or 403 means the refresh token is refused
   /// (sign in again); any other failure says nothing about the credential.
   Future<BearerCredential> refresh(BearerCredential cred) async {

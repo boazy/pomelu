@@ -5,6 +5,7 @@ import 'package:hermes/features/connection/domain/connection_probe.dart';
 import 'package:hermes/features/connection/presentation/connection_providers.dart';
 import 'package:hermes/features/settings/domain/preference_keys.dart';
 import 'package:hermes/hermes/auth/auth_credential.dart';
+import 'package:hermes/hermes/auth/browser_sign_in.dart';
 import 'package:hermes/hermes/auth/hermes_auth.dart';
 import 'package:hermes/hermes/models/gateway_status.dart';
 
@@ -15,6 +16,17 @@ import '../../support/throwing.dart';
 const ProbeResult gatedProbe = ProbeResult(
   reachable: true,
   status: GatewayStatus(version: '1.2.3', authRequired: true),
+  providers: [AuthProvider(name: 'basic', supportsPassword: true)],
+);
+
+/// A gated gateway that signs native apps in through the browser.
+const ProbeResult browserProbe = ProbeResult(
+  reachable: true,
+  status: GatewayStatus(
+    version: '1.2.3',
+    authRequired: true,
+    authFlows: ['cookie', 'native_pkce'],
+  ),
   providers: [AuthProvider(name: 'basic', supportsPassword: true)],
 );
 
@@ -37,6 +49,7 @@ class FakeConnectionService implements ConnectionService {
   Completer<void>? discoverGate;
   int probeCalls = 0;
   int signIns = 0;
+  int browserSignIns = 0;
   Uri lastProbeUri = Uri();
 
   @override
@@ -65,6 +78,17 @@ class FakeConnectionService implements ConnectionService {
     await signInGate?.future;
     if (signInError case final e?) throwInjected(e);
     return BearerCredential(accessToken: 'at-$username', username: username);
+  }
+
+  @override
+  Future<BearerCredential> signInWithBrowser(
+    Uri base,
+    BrowserSignIn browser,
+  ) async {
+    browserSignIns++;
+    await signInGate?.future;
+    if (signInError case final e?) throwInjected(e);
+    return const BearerCredential(accessToken: 'at-browser', username: 'ada');
   }
 
   @override

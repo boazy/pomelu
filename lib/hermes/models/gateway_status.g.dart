@@ -15,6 +15,7 @@ _GatewayStatus _$GatewayStatusFromJson(Map<String, dynamic> json) =>
           ? false
           : const LooseBool().fromJson(json['auth_required']),
       authProviders: const LooseStringList().fromJson(json['auth_providers']),
+      authFlows: const LooseStringList().fromJson(json['auth_flows']),
     );
 
 Map<String, dynamic> _$GatewayStatusToJson(_GatewayStatus instance) =>
@@ -22,4 +23,5 @@ Map<String, dynamic> _$GatewayStatusToJson(_GatewayStatus instance) =>
       'version': const LooseString().toJson(instance.version),
       'auth_required': const LooseBool().toJson(instance.authRequired),
       'auth_providers': const LooseStringList().toJson(instance.authProviders),
+      'auth_flows': const LooseStringList().toJson(instance.authFlows),
     };

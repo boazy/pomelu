@@ -11,8 +11,9 @@ import '../../domain/settings_form_state.dart';
 import '../settings_controller.dart';
 import 'settings_section.dart';
 
-/// Sign-in affordances under the URL: password login for a gated gateway,
-/// or a token field when an un-gated one hides its process token.
+/// Sign-in affordances under the URL: the gateway's own sign-in page in the
+/// browser when it offers one, else password login for a gated gateway, or
+/// a token field when an un-gated one hides its process token.
 class GatewayAuthBlock extends ConsumerStatefulWidget {
   const GatewayAuthBlock({super.key});
 
@@ -65,6 +66,8 @@ class _GatewayAuthBlockState extends ConsumerState<GatewayAuthBlock> {
     final rows = [
       if (signIn && identified)
         _SignedInRow(state: state)
+      else if (signIn && state.browserSignIn)
+        ..._browserSignIn(state)
       else if (signIn)
         ..._credentialFields(state),
       if (state.needsManualToken) _tokenField(),
@@ -78,6 +81,31 @@ class _GatewayAuthBlockState extends ConsumerState<GatewayAuthBlock> {
         children: rows,
       ),
     );
+  }
+
+  /// One button: the gateway's page opens in a browser tab, where the
+  /// password is typed (or filled by the browser) instead of here. While it
+  /// waits, a line says so and the button cancels.
+  List<Widget> _browserSignIn(SettingsFormState state) {
+    final l10n = context.l10n;
+    final controller = ref.read(settingsControllerProvider.notifier);
+    return [
+      if (state.signingIn)
+        SettingsInset(
+          child: SettingsStatus(
+            kind: StatusKind.busy,
+            label: l10n.settingsSignInBrowserWaiting,
+          ),
+        ),
+      FormButtonRow(
+        label: state.signingIn ? l10n.actionCancel : l10n.settingsSignInBrowser,
+        onPressed: state.signingIn
+            ? controller.cancelBrowserSignIn
+            : state.busy
+            ? null
+            : () => unawaited(controller.signInWithBrowser()),
+      ),
+    ];
   }
 
   /// The captions are the fields' accessible names: no hints.

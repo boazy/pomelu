@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../hermes/auth/hermes_auth.dart';
+import '../../../hermes/hermes_constants.dart';
 import '../../../hermes/hermes_failure.dart';
 import '../../../hermes/models/gateway_status.dart';
 
@@ -24,6 +25,10 @@ abstract class ProbeResult with _$ProbeResult {
 
   AuthProvider? get passwordProvider =>
       providers.where((p) => p.supportsPassword).firstOrNull;
+
+  /// The gateway signs native apps in through the browser (RFC 8252).
+  bool get browserSignIn =>
+      status?.authFlows?.contains(HermesProtocol.nativePkceFlow) ?? false;
 }
 
 /// Outcome of "Test connection": both HTTP and WebSocket legs.

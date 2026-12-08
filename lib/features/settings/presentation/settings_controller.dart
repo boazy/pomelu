@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../hermes/auth/auth_credential.dart';
+import '../../../hermes/auth/browser_sign_in.dart';
 import '../../../hermes/hermes_constants.dart';
+import '../../../hermes/hermes_failure.dart';
 import '../../../hermes/hermes_log.dart';
 import '../../connection/domain/gateway_config.dart';
 import '../../connection/presentation/connection_providers.dart';
@@ -42,11 +45,15 @@ class SettingsController extends _$SettingsController {
   /// Bumped when the URL changes and when the page closes.
   int _epoch = 0;
 
+  /// The browser sign-in waiting for its code, if any.
+  BrowserSignIn? _browser;
+
   @override
   SettingsFormState build() {
     ref.onDispose(() {
       _debounce?.cancel();
       _epoch++;
+      unawaited(_browser?.cancel());
     });
     final config = ref.read(gatewayConfigProvider);
     final credential = ref.read(credentialProvider);
@@ -69,6 +76,7 @@ class SettingsController extends _$SettingsController {
         saved != null &&
         GatewayConfig(url: value).normalizedUrl == saved.normalizedUrl;
     _epoch++;
+    unawaited(_browser?.cancel());
     state = state
         .copyWith(
           url: value,
@@ -149,6 +157,43 @@ class SettingsController extends _$SettingsController {
       );
     });
   }
+
+  /// Sign-in on the gateway's own page in a browser tab (RFC 8252 with
+  /// PKCE): the password is typed there, or filled by the browser's
+  /// password manager, and never reaches the app. Cancelling, or leaving
+  /// the page, stops waiting without an error.
+  Future<void> signInWithBrowser() async {
+    final uri = _uri;
+    if (uri == null || state.signingIn) return;
+    final browser = BrowserSignIn(open: _openSignInPage);
+    _browser = browser;
+    state = state.copyWith(testResult: null);
+    await _run('browser sign-in', (s, on) => s.copyWith(signingIn: on), (
+      _,
+    ) async {
+      try {
+        final credential = await ref
+            .read(connectionServiceProvider)
+            .signInWithBrowser(uri, browser);
+        return (SettingsFormState s) => s.copyWith(
+          pendingCredential: credential,
+          username: credential.username,
+          signedInAs: credential.username.isEmpty ? null : credential.username,
+        );
+      } on CancelledFailure {
+        return (SettingsFormState s) => s;
+      } finally {
+        if (identical(_browser, browser)) _browser = null;
+      }
+    });
+  }
+
+  /// Stops waiting for the browser.
+  void cancelBrowserSignIn() => unawaited(_browser?.cancel());
+
+  /// A browser tab over the app: closing it returns here.
+  static Future<bool> _openSignInPage(Uri url) =>
+      launchUrl(url, mode: LaunchMode.inAppBrowserView);
 
   /// Adopts the pasted token, for the gateway the URL names.
   void useToken() {

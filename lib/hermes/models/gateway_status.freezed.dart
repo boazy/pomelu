@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$GatewayStatus {
 
-@LooseString() String get version;@JsonKey(name: 'auth_required')@LooseBool() bool get authRequired;@JsonKey(name: 'auth_providers')@LooseStringList() List<String>? get authProviders;
+@LooseString() String get version;@JsonKey(name: 'auth_required')@LooseBool() bool get authRequired;@JsonKey(name: 'auth_providers')@LooseStringList() List<String>? get authProviders;/// How a client may sign in: `cookie`, `native_pkce`.
+@JsonKey(name: 'auth_flows')@LooseStringList() List<String>? get authFlows;
 /// Create a copy of GatewayStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +31,20 @@ $GatewayStatusCopyWith<GatewayStatus> get copyWith => _$GatewayStatusCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as GatewayStatus;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GatewayStatus&&(identical(other.version, _this.version) || other.version == _this.version)&&(identical(other.authRequired, _this.authRequired) || other.authRequired == _this.authRequired)&&const DeepCollectionEquality().equals(other.authProviders, _this.authProviders));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GatewayStatus&&(identical(other.version, _this.version) || other.version == _this.version)&&(identical(other.authRequired, _this.authRequired) || other.authRequired == _this.authRequired)&&const DeepCollectionEquality().equals(other.authProviders, _this.authProviders)&&const DeepCollectionEquality().equals(other.authFlows, _this.authFlows));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as GatewayStatus;
-  return Object.hash(runtimeType,_this.version,_this.authRequired,const DeepCollectionEquality().hash(_this.authProviders));
+  return Object.hash(runtimeType,_this.version,_this.authRequired,const DeepCollectionEquality().hash(_this.authProviders),const DeepCollectionEquality().hash(_this.authFlows));
 }
 
 @override
 String toString() {
   final _this = this as GatewayStatus;
-  return 'GatewayStatus(version: ${_this.version}, authRequired: ${_this.authRequired}, authProviders: ${_this.authProviders})';
+  return 'GatewayStatus(version: ${_this.version}, authRequired: ${_this.authRequired}, authProviders: ${_this.authProviders}, authFlows: ${_this.authFlows})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $GatewayStatusCopyWith<$Res>  {
   factory $GatewayStatusCopyWith(GatewayStatus value, $Res Function(GatewayStatus) _then) = _$GatewayStatusCopyWithImpl;
 @useResult
 $Res call({
-@LooseString() String version,@JsonKey(name: 'auth_required')@LooseBool() bool authRequired,@JsonKey(name: 'auth_providers')@LooseStringList() List<String>? authProviders
+@LooseString() String version,@JsonKey(name: 'auth_required')@LooseBool() bool authRequired,@JsonKey(name: 'auth_providers')@LooseStringList() List<String>? authProviders,@JsonKey(name: 'auth_flows')@LooseStringList() List<String>? authFlows
 });
 
 
@@ -71,11 +72,12 @@ class _$GatewayStatusCopyWithImpl<$Res>
 
 /// Create a copy of GatewayStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? version = null,Object? authRequired = null,Object? authProviders = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? version = null,Object? authRequired = null,Object? authProviders = freezed,Object? authFlows = freezed,}) {
   return _then(GatewayStatus(
 version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as String,authRequired: null == authRequired ? _self.authRequired : authRequired // ignore: cast_nullable_to_non_nullable
 as bool,authProviders: freezed == authProviders ? _self.authProviders : authProviders // ignore: cast_nullable_to_non_nullable
+as List<String>?,authFlows: freezed == authFlows ? _self.authFlows : authFlows // ignore: cast_nullable_to_non_nullable
 as List<String>?,
   ));
 }
@@ -161,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@LooseString()  String version, @JsonKey(name: 'auth_required')@LooseBool()  bool authRequired, @JsonKey(name: 'auth_providers')@LooseStringList()  List<String>? authProviders)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@LooseString()  String version, @JsonKey(name: 'auth_required')@LooseBool()  bool authRequired, @JsonKey(name: 'auth_providers')@LooseStringList()  List<String>? authProviders, @JsonKey(name: 'auth_flows')@LooseStringList()  List<String>? authFlows)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _GatewayStatus() when $default != null:
-return $default(_that.version,_that.authRequired,_that.authProviders);case _:
+return $default(_that.version,_that.authRequired,_that.authProviders,_that.authFlows);case _:
   return orElse();
 
 }
@@ -182,10 +184,10 @@ return $default(_that.version,_that.authRequired,_that.authProviders);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@LooseString()  String version, @JsonKey(name: 'auth_required')@LooseBool()  bool authRequired, @JsonKey(name: 'auth_providers')@LooseStringList()  List<String>? authProviders)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@LooseString()  String version, @JsonKey(name: 'auth_required')@LooseBool()  bool authRequired, @JsonKey(name: 'auth_providers')@LooseStringList()  List<String>? authProviders, @JsonKey(name: 'auth_flows')@LooseStringList()  List<String>? authFlows)  $default,) {final _that = this;
 switch (_that) {
 case _GatewayStatus():
-return $default(_that.version,_that.authRequired,_that.authProviders);case _:
+return $default(_that.version,_that.authRequired,_that.authProviders,_that.authFlows);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +204,10 @@ return $default(_that.version,_that.authRequired,_that.authProviders);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@LooseString()  String version, @JsonKey(name: 'auth_required')@LooseBool()  bool authRequired, @JsonKey(name: 'auth_providers')@LooseStringList()  List<String>? authProviders)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@LooseString()  String version, @JsonKey(name: 'auth_required')@LooseBool()  bool authRequired, @JsonKey(name: 'auth_providers')@LooseStringList()  List<String>? authProviders, @JsonKey(name: 'auth_flows')@LooseStringList()  List<String>? authFlows)?  $default,) {final _that = this;
 switch (_that) {
 case _GatewayStatus() when $default != null:
-return $default(_that.version,_that.authRequired,_that.authProviders);case _:
+return $default(_that.version,_that.authRequired,_that.authProviders,_that.authFlows);case _:
   return null;
 
 }
@@ -217,7 +219,7 @@ return $default(_that.version,_that.authRequired,_that.authProviders);case _:
 @JsonSerializable()
 
 class _GatewayStatus implements GatewayStatus {
-  const _GatewayStatus({@LooseString() this.version = '', @JsonKey(name: 'auth_required')@LooseBool() this.authRequired = false, @JsonKey(name: 'auth_providers')@LooseStringList()  List<String>? authProviders}): _authProviders = authProviders;
+  const _GatewayStatus({@LooseString() this.version = '', @JsonKey(name: 'auth_required')@LooseBool() this.authRequired = false, @JsonKey(name: 'auth_providers')@LooseStringList()  List<String>? authProviders, @JsonKey(name: 'auth_flows')@LooseStringList()  List<String>? authFlows}): _authProviders = authProviders,_authFlows = authFlows;
   factory _GatewayStatus.fromJson(Map<String, dynamic> json) => _$GatewayStatusFromJson(json);
 
 @override@JsonKey()@LooseString() final  String version;
@@ -227,6 +229,17 @@ class _GatewayStatus implements GatewayStatus {
   final value = _authProviders;
   if (value == null) return null;
   if (_authProviders is EqualUnmodifiableListView) return _authProviders;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+/// How a client may sign in: `cookie`, `native_pkce`.
+ final  List<String>? _authFlows;
+/// How a client may sign in: `cookie`, `native_pkce`.
+@override@JsonKey(name: 'auth_flows')@LooseStringList() List<String>? get authFlows {
+  final value = _authFlows;
+  if (value == null) return null;
+  if (_authFlows is EqualUnmodifiableListView) return _authFlows;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(value);
 }
@@ -245,18 +258,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GatewayStatus&&(identical(other.version, version) || other.version == version)&&(identical(other.authRequired, authRequired) || other.authRequired == authRequired)&&const DeepCollectionEquality().equals(other.authProviders, _authProviders));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GatewayStatus&&(identical(other.version, version) || other.version == version)&&(identical(other.authRequired, authRequired) || other.authRequired == authRequired)&&const DeepCollectionEquality().equals(other.authProviders, _authProviders)&&const DeepCollectionEquality().equals(other.authFlows, _authFlows));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,version,authRequired,const DeepCollectionEquality().hash(_authProviders));
+    return Object.hash(runtimeType,version,authRequired,const DeepCollectionEquality().hash(_authProviders),const DeepCollectionEquality().hash(_authFlows));
 }
 
 @override
 String toString() {
-    return 'GatewayStatus(version: $version, authRequired: $authRequired, authProviders: $authProviders)';
+    return 'GatewayStatus(version: $version, authRequired: $authRequired, authProviders: $authProviders, authFlows: $authFlows)';
 }
 
 
@@ -267,7 +280,7 @@ abstract mixin class _$GatewayStatusCopyWith<$Res> implements $GatewayStatusCopy
   factory _$GatewayStatusCopyWith(_GatewayStatus value, $Res Function(_GatewayStatus) _then) = __$GatewayStatusCopyWithImpl;
 @override @useResult
 $Res call({
-@LooseString() String version,@JsonKey(name: 'auth_required')@LooseBool() bool authRequired,@JsonKey(name: 'auth_providers')@LooseStringList() List<String>? authProviders
+@LooseString() String version,@JsonKey(name: 'auth_required')@LooseBool() bool authRequired,@JsonKey(name: 'auth_providers')@LooseStringList() List<String>? authProviders,@JsonKey(name: 'auth_flows')@LooseStringList() List<String>? authFlows
 });
 
 
@@ -284,11 +297,12 @@ class __$GatewayStatusCopyWithImpl<$Res>
 
 /// Create a copy of GatewayStatus
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? version = null,Object? authRequired = null,Object? authProviders = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? version = null,Object? authRequired = null,Object? authProviders = freezed,Object? authFlows = freezed,}) {
   return _then(_GatewayStatus(
 version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as String,authRequired: null == authRequired ? _self.authRequired : authRequired // ignore: cast_nullable_to_non_nullable
 as bool,authProviders: freezed == authProviders ? _self._authProviders : authProviders // ignore: cast_nullable_to_non_nullable
+as List<String>?,authFlows: freezed == authFlows ? _self._authFlows : authFlows // ignore: cast_nullable_to_non_nullable
 as List<String>?,
   ));
 }
