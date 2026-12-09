@@ -1,6 +1,6 @@
 # Connect, open the default bot (or BOT), send a prompt, wait for the streamed
 # reply.
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 env:
   URL: ${URL}
 ---

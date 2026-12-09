@@ -5,7 +5,7 @@
 # by its display name. BOT defaults to "default", the gateway's default profile
 # as a gateway with no bot titles shows it; pass the display name of a bot of
 # yours with `-e BOT="<name>"`.
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 ---
 - extendedWaitUntil:
     visible: "(?s)Send to.*"

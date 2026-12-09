@@ -238,7 +238,7 @@ No flow covers these:
   in the top row, and a tap opens its chat with the photo attached.
   Android without the ranking: `am start -a android.intent.action.SEND -t
   text/plain --es android.intent.extra.TEXT hi --es
-  android.intent.extra.shortcut.ID <bot> -n se.royan.pomelu/.MainActivity`
+  android.intent.extra.shortcut.ID <bot> -n me.boazy.mobileagent/se.royan.pomelu.MainActivity`
   (then clear the text from the composer).
 - Plan: ask a bot for a task of several steps ("plan it with your todo
   list"); the plan row counts the steps and goes when the turn ends.

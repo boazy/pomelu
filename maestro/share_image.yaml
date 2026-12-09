@@ -3,7 +3,7 @@
 # Trigger the share first (see "Send an image" in maestro/README.md): the
 # system photo picker is not scripted, a share intent is the way in. The bot is
 # chosen by its display name, as in share_text.yaml (`-e BOT="<name>"`).
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 ---
 - extendedWaitUntil:
     visible: "(?s)Send to.*"

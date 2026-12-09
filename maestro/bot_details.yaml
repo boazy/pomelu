@@ -2,7 +2,7 @@
 # tabs open.
 # Read only: nothing is edited, run, paused or deleted. Expects a configured
 # app (run smoke.yaml first).
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 ---
 - launchApp:
     stopApp: true

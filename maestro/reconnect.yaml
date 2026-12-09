@@ -3,7 +3,7 @@
 # app is stopped and started instead. Cutting the link under a running app is
 # a by-hand step: see "Definition of done" in docs/TESTING.md.
 # Expects a configured app (run smoke.yaml first).
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 ---
 - launchApp
 - extendedWaitUntil:

@@ -1,7 +1,7 @@
 # Typing "/" docks the slash palette with exactly four commands, and a prefix
 # filters it. Nothing is run: never tap /restart or /update here, they restart
 # or update the real gateway. Expects a configured app (run smoke.yaml first).
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 ---
 - launchApp
 - extendedWaitUntil:

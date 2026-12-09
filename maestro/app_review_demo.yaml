@@ -4,7 +4,7 @@
 # after a clear start (see docs/TESTING.md → "App Review video").
 # A long pull-down menu can hide Report below its fold: swipe it up.
 # A wait for "PAUSE_NEVER" (never on screen) holds a view for the viewer.
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 env:
   URL: ${URL}
   BOT: ${BOT}

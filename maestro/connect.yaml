@@ -1,7 +1,7 @@
 # Configure the gateway and connect. Env: URL, e.g. http://127.0.0.1:$PORT
 # (the loopback hermes serve port, bridged with `adb reverse tcp:$PORT tcp:$PORT`;
 # see maestro/README.md for how to find it).
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 env:
   URL: ${URL}
 ---

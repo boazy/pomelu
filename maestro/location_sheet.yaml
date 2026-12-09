@@ -1,7 +1,7 @@
 # The attach sheet offers Location; the map page opens and closes without
 # sharing anything. Expects a configured app (run smoke.yaml first). The
 # location permission is granted up front so no system dialog gets in the way.
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 ---
 # Maestro names the grant per platform: iOS rejects `allow`.
 - runFlow:

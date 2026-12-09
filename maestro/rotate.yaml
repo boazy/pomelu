@@ -1,7 +1,7 @@
 # Turning the phone keeps the chat: same bot, same composer text, no restart.
 # (Folding and unfolding the Fold is not scriptable here: use the emulator's
 # posture controls, see docs/TESTING.md.) Expects a configured app.
-appId: se.royan.pomelu
+appId: me.boazy.mobileagent
 ---
 - launchApp
 - extendedWaitUntil:

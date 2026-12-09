@@ -13,7 +13,11 @@ UDID=$(xcrun simctl list devices available | awk -F'[()]' '/iPhone Duo/{print $2
 maestro --device $UDID test -e URL=http://127.0.0.1:$PORT maestro/smoke.yaml
 ```
 
-Both apps are `se.royan.pomelu`, so one `appId` serves both platforms.
+The flows target this fork's Android app, `me.boazy.mobileagent`. Upstream
+uses `se.royan.pomelu` on both platforms, and this fork's iOS app keeps it, so
+for iOS change `appId` back. Share-sheet flows (`share_from_files.yaml`) pick
+the target by its label "Pomelu", which upstream's app shares: run them where
+upstream Pomelu is not installed.
 
 > **Your real chats.** A gateway started from your normal `~/.hermes` serves
 > your real bots: `smoke.yaml`, `share_text.yaml` and `share_image.yaml` send
@@ -54,7 +58,7 @@ share, then run the flow.
 **Text, Android** (share intent):
 
 ```bash
-adb shell 'am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT hello_share -n se.royan.pomelu/.MainActivity'
+adb shell 'am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT hello_share -n me.boazy.mobileagent/se.royan.pomelu.MainActivity'
 maestro --device emulator-5554 test maestro/share_text.yaml
 ```
 
