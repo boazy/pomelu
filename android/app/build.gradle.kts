@@ -39,7 +39,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "se.royan.pomelu"
+        // Not upstream's se.royan.pomelu: this fork installs next to it. The
+        // Kotlin namespace (se.royan.pomelu) stays.
+        applicationId = "me.boazy.mobileagent"
         minSdk = 29
         // Pinned, not flutter.targetSdkVersion: a Flutter upgrade must not move
         // the target (and its behavior changes) without a review. Play needs 35+.

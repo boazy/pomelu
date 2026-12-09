@@ -1,8 +1,11 @@
 package se.royan.pomelu
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
 import com.google.firebase.FirebaseApp
@@ -10,8 +13,11 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import org.json.JSONObject
@@ -23,13 +29,17 @@ import org.json.JSONObject
  * events send `{type: token}` when FCM renews the token and `{type: shown,
  * bot}` when [PushService] has posted a bot's message. The key is this
  * phone's own (AES-256): the plugin seals each message with it, and only
- * [open] reads it. A tap opens the bot's chat link, as any deep link, so
- * `launchBot` is always null here.
+ * [open] reads it. It is stored sealed by a non-exportable Android Keystore
+ * key, as the sign-in is. A tap opens the bot's chat link, as any deep
+ * link, so `launchBot` is always null here.
  */
 object PushBridge {
     private const val TAG = "PushBridge"
     private const val PREFS = "pomelu.push"
-    private const val KEY = "key"
+    private const val SEALED_KEY = "sealedKey"
+    private const val KEYSTORE = "AndroidKeyStore"
+    private const val WRAP_ALIAS = "pomelu.push.key"
+    private const val AES_GCM = "AES/GCM/NoPadding"
     private val main = Handler(Looper.getMainLooper())
 
     /** The app is on screen: it shows what comes itself. */
@@ -102,8 +112,8 @@ object PushBridge {
                     )
                 }
             }
-        } catch (e: RuntimeException) {
-            // No Play services, or Firebase refused the config.
+        } catch (e: Exception) {
+            // No Play services, Firebase refused the config, or the Keystore failed.
             Log.w(TAG, "push unavailable", e)
             result.success(null)
         }
@@ -112,32 +122,78 @@ object PushBridge {
     /** This phone's key (base64), made once, or anew for another account. */
     @Synchronized
     private fun key(context: Context, renew: Boolean): String {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.getString(KEY, null)?.takeUnless { renew }?.let { return it }
-        val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        val key = Base64.encodeToString(bytes, Base64.NO_WRAP)
-        prefs.edit().putString(KEY, key).apply()
-        return key
+        val raw = stored(context)?.takeUnless { renew }
+            ?: ByteArray(32).also {
+                SecureRandom().nextBytes(it)
+                prefs(context).edit().putString(SEALED_KEY, seal(it)).apply()
+            }
+        try {
+            return Base64.encodeToString(raw, Base64.NO_WRAP)
+        } finally {
+            raw.fill(0)
+        }
     }
+
+    /** The key, opened with the Keystore key; null when none is stored or it cannot be opened. */
+    @Synchronized
+    private fun stored(context: Context): ByteArray? {
+        val sealed = prefs(context).getString(SEALED_KEY, null) ?: return null
+        return try {
+            val raw = Base64.decode(sealed, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance(AES_GCM)
+            cipher.init(Cipher.DECRYPT_MODE, wrapKey(), GCMParameterSpec(128, raw, 0, 12))
+            cipher.doFinal(raw, 12, raw.size - 12)
+        } catch (e: Exception) {
+            // The Keystore key is gone (credentials cleared) or the entry is damaged:
+            // the next registration makes a new key.
+            Log.w(TAG, "push key not opened", e)
+            null
+        }
+    }
+
+    /** `iv(12) || ciphertext || tag(16)`, base64, under the Keystore key. */
+    private fun seal(raw: ByteArray): String {
+        val cipher = Cipher.getInstance(AES_GCM)
+        cipher.init(Cipher.ENCRYPT_MODE, wrapKey()) // the Keystore picks the IV
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(raw), Base64.NO_WRAP)
+    }
+
+    /**
+     * AES-256 in the Android Keystore, which never hands it out. No user
+     * authentication: a push must open while the phone is locked.
+     */
+    private fun wrapKey(): SecretKey {
+        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        (store.getKey(WRAP_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+        generator.init(
+            KeyGenParameterSpec.Builder(WRAP_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return generator.generateKey()
+    }
+
+    private fun prefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** A message the plugin sealed: `{bot, title, body}`; null when this key cannot open it. */
     fun open(context: Context, sealed: String): Message? {
-        val key = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            ?: return null
+        val key = stored(context) ?: return null
         return try {
             val raw = Base64.decode(sealed, Base64.DEFAULT)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                SecretKeySpec(Base64.decode(key, Base64.DEFAULT), "AES"),
-                GCMParameterSpec(128, raw, 0, 12),
-            )
+            val cipher = Cipher.getInstance(AES_GCM)
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, raw, 0, 12))
             val json = JSONObject(String(cipher.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8))
             Message(json.getString("bot"), json.optString("title"), json.optString("body"))
         } catch (e: Exception) {
             // Sealed for an old key (another account), or not ours.
             Log.w(TAG, "push not opened", e)
             null
+        } finally {
+            key.fill(0)
         }
     }
 

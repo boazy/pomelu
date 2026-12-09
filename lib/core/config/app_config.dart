@@ -1,8 +1,13 @@
 /// App defaults. Strings live in l10n, visual tokens in the theme, wire
 /// constants in `lib/hermes/hermes_constants.dart`.
 abstract final class AppConfig {
-  /// The app id on every platform; fixed for good after the first upload.
+  /// Prefix of the platform channel and background task names; Kotlin and
+  /// Swift spell the same. Not the Android application id
+  /// ([androidPackage]).
   static const String appId = 'se.royan.pomelu';
+
+  /// This fork's Android application id (`android/app/build.gradle.kts`).
+  static const String androidPackage = 'me.boazy.mobileagent';
 
   static const String deepLinkScheme = 'pomelu';
   static const String deepLinkChatHost = 'chat';
@@ -116,7 +121,7 @@ abstract final class AppConfig {
   /// as User-Agent and the attribution on the map.
   static const String mapTiles =
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  static const String mapUserAgentPackage = appId;
+  static const String mapUserAgentPackage = androidPackage;
   static const String mapAttribution = 'OpenStreetMap contributors';
   static const String mapAttributionUrl =
       'https://www.openstreetmap.org/copyright';
