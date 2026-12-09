@@ -41,6 +41,7 @@ abstract final class PreferenceKeys {
   static const String chatPendingOutboxesPrefix = 'chat.pendingOutboxes.';
   static const String chatDraftPrefix = 'chat.draft.';
   static const String chatHiddenPrefix = 'chat.hidden.';
+  static const String chatEarlierPrefix = 'chat.earlier.';
 
   // Secrets (SecretStore)
   static const String gatewayToken = 'gateway.token';

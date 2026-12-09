@@ -88,7 +88,14 @@ void main() {
         'last_seen': 42,
       });
       expect(seqs(), [43]);
-      expect(net.connections.last.methods, contains('session.activate'));
+      // Hermes 0.23 rebinds with a resume that leaves the transcript out.
+      expect(net.connections.last.callsTo('session.resume').single, {
+        'session_id': session,
+        'cols': HermesLimits.terminalCols,
+        'source': 'gui',
+        'defer_history': true,
+        'omit_messages': true,
+      });
     });
   });
 
@@ -99,7 +106,7 @@ void main() {
       live(5);
       reconnect(async);
       expect(seqs(), [5, 5]);
-      expect(net.connections.last.methods, isNot(contains('session.activate')));
+      expect(net.connections.last.methods, isNot(contains('session.resume')));
     });
   });
 
@@ -190,7 +197,7 @@ void main() {
 
       final socket = net.connections.single;
       expect(socket.callsTo('session.events.since'), hasLength(2));
-      expect(socket.methods, contains('session.activate'));
+      expect(socket.methods, contains('session.resume'));
       expect(types(), isNot(contains(SyntheticEvents.replayTruncated)));
     });
   });
@@ -204,13 +211,13 @@ void main() {
       expect(net.connections, hasLength(1));
       expect(net.connections.single.closedByClient, isFalse);
       expect(types(), contains(SyntheticEvents.replayTruncated));
-      expect(net.connections.single.methods, contains('session.activate'));
+      expect(net.connections.single.methods, contains('session.resume'));
     });
   });
 
   test('a session the gateway lost is reported', () {
     fakeAsync((async) {
-      net.rpc['session.activate'] = (_) => const RpcError(4001, 'not found');
+      net.rpc['session.resume'] = (_) => const RpcError(4001, 'not found');
       connect(async);
       final lost = seen.singleWhere(
         (e) => e.type == SyntheticEvents.sessionLost,
@@ -227,7 +234,7 @@ void main() {
     var open = <Object?>[];
 
     void connectAsked(FakeAsync async) {
-      net.rpc['session.activate'] = (_) =>
+      net.rpc['session.resume'] = (_) =>
           RpcResult({'session_id': asked, 'open_requests': open});
       client = fakeClient(net)..watchSession(asked);
       unawaited(client.connect());

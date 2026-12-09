@@ -74,9 +74,6 @@ class ScriptedApi extends FakeApi {
   /// Thrown by the next `session.create`, then cleared.
   Object? nextCreateFailure;
 
-  /// Thrown by the next `session.title`, then cleared.
-  Object? nextTitleFailure;
-
   /// Thrown by the archive calls that restore (`archived: false`).
   Object? restoreFailure;
 
@@ -113,8 +110,8 @@ class ScriptedApi extends FakeApi {
   /// What the update check answers.
   UpdateCheck update = const UpdateCheck(behind: 0, message: 'up to date');
 
-  /// `session.undo` calls; each drops the last two rows of [rows].
-  int undos = 0;
+  /// `rewind` calls: the row each took back from.
+  final List<int> rewinds = [];
 
   /// `session.archive` calls: the id, and whether it archived or restored.
   final List<({String id, bool archived})> archives = [];
@@ -179,13 +176,6 @@ class ScriptedApi extends FakeApi {
       sessionId: 'rt-new',
       storedSessionId: 'stored-new',
     );
-  }
-
-  @override
-  Future<void> setTitle(String runtimeId, String title) async {
-    final failure = nextTitleFailure;
-    nextTitleFailure = null;
-    if (failure != null) throwInjected(failure);
   }
 
   @override
@@ -266,12 +256,15 @@ class ScriptedApi extends FakeApi {
   @override
   Future<void> closeSession(String runtimeId) async => closedIds.add(runtimeId);
 
+  /// Drops the row of [rowId] from [rows], with every row after it.
   @override
-  Future<int> undoLastTurn(String runtimeId) async {
-    undos++;
-    if (rows.length < 2) return 0;
-    rows = rows.sublist(0, rows.length - 2);
-    return 2;
+  Future<int> rewindFrom(String runtimeId, int rowId) async {
+    rewinds.add(rowId);
+    final at = rows.indexWhere((r) => r.durableId == rowId);
+    if (at < 0) return 0;
+    final removed = rows.length - at;
+    rows = rows.sublist(0, at);
+    return removed;
   }
 
   @override

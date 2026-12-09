@@ -104,7 +104,8 @@ void main() {
       });
     });
 
-    test('a stop names the newest run the gateway announced', () async {
+    test('a stop names the newest run the gateway announced, and the bot '
+        'the session was opened for', () async {
       gateway.rpc['session.create'] = (_) => const RpcResult({
         'session_id': 'r1',
         'stored_session_id': 's1',
@@ -114,6 +115,7 @@ void main() {
       await api.interrupt('r1');
       expect(sent('session.interrupt'), {
         'session_id': 'r1',
+        'profile': 'nova',
         'execution_generation': 0,
       });
 
@@ -128,6 +130,7 @@ void main() {
       await api.interrupt('r1');
       expect(sent('session.interrupt'), {
         'session_id': 'r1',
+        'profile': 'nova',
         'execution_generation': 3,
       });
 
@@ -156,43 +159,118 @@ void main() {
     );
 
     test(
-      'the live session: history, undo, title, archive, compress, context',
+      'the live session: history, rewind, archive, compress, context, close',
       () async {
+        gateway.rpc['session.create'] = (_) => const RpcResult({
+          'session_id': 'r1',
+          'stored_session_id': 'r1',
+          'subscription_id': 'sub-1',
+          'execution_generation': 2,
+        });
         gateway.rpc['session.history'] = (_) => const RpcResult({
           'messages': [
             {'role': 'user', 'text': 'hi'},
             'junk',
           ],
         });
-        gateway.rpc['session.undo'] = (_) => const RpcResult({'removed': 2});
-        gateway.rpc['session.compress'] = (_) => const RpcResult({
-          'status': 'compressed',
-          'summary': {'headline': 'Compressed'},
-        });
+        gateway.rpc['session.mutate'] = (p) =>
+            RpcResult(switch (p['operation']) {
+              'rewind' => {'rewound_count': 2},
+              'compress' => {
+                'status': 'compressed',
+                'summary': {'headline': 'Compressed'},
+              },
+              _ => {'revision': 1},
+            });
         gateway.rpc['session.context_breakdown'] = (_) =>
             const RpcResult({'context_max': 100, 'context_used': 40});
+        gateway.rpc['session.detach'] = (_) =>
+            const RpcResult({'detached': true});
+        await api.createSession(profile: 'nova');
 
         expect((await api.history('r1')).single.text, 'hi');
-        expect(await api.undoLastTurn('r1'), 2);
-        await api.setTitle('r1', 'New');
-        expect(sent('session.title'), {'session_id': 'r1', 'title': 'New'});
-        await api.archiveSession(sessionId: 'r1', profile: 'nova');
-        expect(sent('session.archive'), {
+        expect(sent('session.history'), {
           'session_id': 'r1',
-          'archived': true,
           'profile': 'nova',
         });
+        expect(await api.rewindFrom('r1', 7), 2);
+        expect(sent('session.mutate'), {
+          'session_id': 'r1',
+          'profile': 'nova',
+          'request_id': isA<String>(),
+          'expected_revision': 0,
+          'operation': 'rewind',
+          'payload': {'target_message_id': 7},
+          'expected_generation': 2,
+        });
+        await api.archiveSession(sessionId: 'old', profile: 'atlas');
+        expect(sent('session.mutate'), {
+          'session_id': 'old',
+          'profile': 'atlas',
+          'request_id': isA<String>(),
+          'expected_revision': 0,
+          'operation': 'archive',
+          'payload': {'archived': true},
+        });
         expect((await api.compress('r1')).text, 'Compressed');
+        expect(sent('session.mutate'), containsPair('operation', 'compress'));
         expect((await api.contextBreakdown('r1')).fraction, 0.4);
-        for (final m in [
-          'session.history',
-          'session.undo',
-          'session.compress',
-        ]) {
-          expect(sent(m), {'session_id': 'r1'});
-        }
+
+        await api.closeSession('r1');
+        expect(sent('session.detach'), {
+          'session_id': 'r1',
+          'profile': 'nova',
+          'subscription_id': 'sub-1',
+        });
+        // Let go of once: nothing more to detach.
+        await api.closeSession('r1');
+        expect(
+          gateway.calls.where((c) => c.method == 'session.detach'),
+          hasLength(1),
+        );
       },
     );
+
+    test('an edit against an old revision goes once more with the fences '
+        "the refusal names; any other refusal is the caller's", () async {
+      var tries = 0;
+      gateway.rpc['session.mutate'] = (_) => tries++ == 0
+          ? const RpcError(
+              4001,
+              'revision_conflict',
+              data: {
+                'reason': 'revision_conflict',
+                'revision': 5,
+                'execution_generation': 3,
+              },
+            )
+          : const RpcResult({'rewound_count': 1});
+      expect(await api.rewindFrom('r9', 4), 1);
+      final sentEdits = [
+        for (final c in gateway.calls)
+          if (c.method == 'session.mutate') c.params,
+      ];
+      expect(
+        sentEdits.map(
+          (p) => (p['expected_revision'], p['expected_generation']),
+        ),
+        [(0, 0), (5, 3)],
+      );
+      expect(
+        sentEdits.first['request_id'],
+        isNot(sentEdits.last['request_id']),
+      );
+
+      gateway.rpc['session.mutate'] = (_) => const RpcError(
+        4001,
+        'session_busy',
+        data: {'reason': 'session_busy'},
+      );
+      expect(
+        await caught(api.archiveSession(sessionId: 'r9', profile: 'nova')),
+        isA<ServerFailure>(),
+      );
+    });
 
     test('turns, model and effort', () async {
       gateway.rpc['prompt.submit'] = (_) =>
@@ -341,10 +419,10 @@ void main() {
     });
 
     test('a gateway error keeps its code', () async {
-      gateway.rpc['session.title'] = (_) =>
+      gateway.rpc['session.history'] = (_) =>
           const RpcError(HermesProtocol.errSessionNotFound, 'gone');
       expect(
-        await caught(api.setTitle('r1', 'x')),
+        await caught(api.history('r1')),
         isA<ServerFailure>().having(
           (f) => f.rpcCode,
           'rpcCode',
@@ -385,23 +463,6 @@ void main() {
         ),
       );
       expect((full! as SessionBusyFailure).openElsewhere, isFalse);
-    });
-
-    test('a title another session holds is a title conflict', () async {
-      gateway.rpc['session.title'] = (p) => RpcError(
-        HermesProtocol.errTitleRejected,
-        "Title '${p['title']}' is already in use by session s9",
-      );
-      expect(
-        await caught(api.setTitle('r1', 'Bot Chat')),
-        isA<TitleInUseFailure>(),
-      );
-      gateway.rpc['session.title'] = (_) =>
-          const RpcError(HermesProtocol.errTitleRejected, 'Title too long');
-      expect(
-        await caught(api.setTitle('r1', 'x')),
-        isNot(isA<TitleInUseFailure>()),
-      );
     });
 
     test('a bot: create, picture, and a name that keeps the rest', () async {

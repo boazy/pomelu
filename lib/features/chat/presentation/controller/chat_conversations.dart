@@ -8,20 +8,19 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
     var row = await _stored(run, storedId);
     for (var hop = 0; hop < AppConfig.conversationWalkLimit; hop++) {
       final parent = row.parentSessionId ?? '';
-      if (parent.isEmpty) return _earlierBotChat(run, row.startedAt);
+      if (parent.isEmpty) {
+        final linked = run.store.earlierOf(target.key, row.id);
+        return linked ?? await _movedAsideBefore(run, row.startedAt);
+      }
       row = await _stored(run, parent);
       if (row.endReason != HermesProtocol.compressionEndReason) return row.id;
     }
     return null;
   }
 
-  /// The newest Bot Chat of this bot started before [before]: no link
-  /// leads back to it, yet it is this chat's history. Either the gateway
-  /// moved it aside ([HermesProtocol.movedAsidePrefix]), or Start over put
-  /// it away as a plain [HermesProtocol.botChatTitle]: Hermes 0.23 takes no
-  /// `parent_session_id` on `session.create`, so the new one names no
-  /// parent. The chat on screen is the newest, so [before] leaves it out.
-  Future<String?> _earlierBotChat(_Run run, DateTime? before) async {
+  /// The newest Bot Chat of this bot the gateway moved aside before
+  /// [before]: no link leads back to it, yet it is this chat's history.
+  Future<String?> _movedAsideBefore(_Run run, DateTime? before) async {
     if (before == null) return null;
     final rows = <SessionSummary>[];
     for (var page = 0; page < AppConfig.movedAsidePages; page++) {
@@ -32,14 +31,13 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
       rows.addAll(batch);
       if (batch.length < HermesLimits.sessionListPage) break;
     }
-    final earlier = [
+    final aside = [
       for (final r in rows)
-        if ((r.title == HermesProtocol.botChatTitle ||
-                r.title.startsWith(HermesProtocol.movedAsidePrefix)) &&
+        if (r.title.startsWith(HermesProtocol.movedAsidePrefix) &&
             (r.startedAt?.isBefore(before) ?? false))
           r,
     ]..sort((a, b) => b.startedAt!.compareTo(a.startedAt!));
-    return earlier.firstOrNull?.id;
+    return aside.firstOrNull?.id;
   }
 
   Future<bool> _isCompactionOf(
@@ -139,6 +137,11 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
     );
     try {
       final created = await _startNext(run, before.runtimeId);
+      if (before.storedId.isNotEmpty) {
+        unawaited(
+          run.store.saveEarlier(target.key, created.storedId, before.storedId),
+        );
+      }
       await _bind(run, created);
     } on HermesFailure catch (e) {
       if (!run.live) return;
@@ -154,41 +157,36 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
     }
   }
 
+  /// Puts the Bot Chat [runtimeId] away and opens a new one. On Hermes 0.23
+  /// an archived Bot Chat gives up its title, so the titled create that
+  /// follows makes a new chat instead of opening the old one again; should
+  /// it open the old one all the same, the old one is put back.
   Future<SessionResume> _startNext(_Run run, String runtimeId) async {
     final api = run.api;
     final profile = target.profile;
-    final created = await api.createSession(
-      profile: profile,
-      title: HermesProtocol.botChatTitle,
-      hidden: true,
-      followProfileConfig: true,
-    );
-    var archived = false;
+    await api.archiveSession(sessionId: runtimeId, profile: profile);
     try {
-      await api.archiveSession(sessionId: runtimeId, profile: profile);
-      archived = true;
-      await api.setTitle(created.sessionId, HermesProtocol.botChatTitle);
+      final created = await api.createSession(
+        profile: profile,
+        title: HermesProtocol.botChatTitle,
+        hidden: true,
+        followProfileConfig: true,
+      );
+      if (created.sessionId == runtimeId) {
+        throw const ProtocolFailure(
+          'the gateway opened the old Bot Chat again',
+        );
+      }
       return created;
     } on HermesFailure {
       try {
         await api.archiveSession(
-          sessionId: created.sessionId,
+          sessionId: runtimeId,
           profile: profile,
+          archived: false,
         );
       } on HermesFailure catch (e) {
-        log.w('a stray session was left behind', error: e);
-      }
-      if (archived) {
-        try {
-          await api.archiveSession(
-            sessionId: runtimeId,
-            profile: profile,
-            archived: false,
-          );
-        } on HermesFailure catch (e) {
-          log.e('the old Bot Chat could not be put back', error: e);
-          rethrow;
-        }
+        log.e('the old Bot Chat could not be put back', error: e);
       }
       rethrow;
     }

@@ -104,6 +104,12 @@ class HermesClient {
   /// The latest run of each session (see [executionGeneration]).
   final Map<String, int> _generations = {};
 
+  /// The bot each opened session belongs to (see [sessionScope]).
+  final Map<String, String> _profiles = {};
+
+  /// This socket's subscription to each opened session (see [subscription]).
+  final Map<String, String> _subscriptions = {};
+
   /// Gateway events after replay de-duplication, plus [SyntheticEvents].
   Stream<GatewayEvent> get events => _events.stream;
 
@@ -120,6 +126,34 @@ class HermesClient {
       _generations[runtimeId] = generation;
     }
   }
+
+  /// Records what opening [runtimeId] told: its bot, and the subscription
+  /// `session.create` / `session.resume` gave this socket.
+  void noteSessionOpened(
+    String runtimeId, {
+    String? profile,
+    String? subscriptionId,
+  }) {
+    if (runtimeId.isEmpty) return;
+    if (profile != null && profile.isNotEmpty) _profiles[runtimeId] = profile;
+    if (subscriptionId != null && subscriptionId.isNotEmpty) {
+      _subscriptions[runtimeId] = subscriptionId;
+    }
+  }
+
+  /// The subscription `session.detach` lets go of; null when none is held.
+  String? subscription(String runtimeId) => _subscriptions[runtimeId];
+
+  /// Forgets [runtimeId]'s subscription once it is let go of.
+  void dropSubscription(String runtimeId) => _subscriptions.remove(runtimeId);
+
+  /// The params naming [runtimeId] for a session call. Hermes 0.23 serves
+  /// each bot from its own authority and routes by `profile`; a session of
+  /// another bot named without it is `not_found`.
+  Map<String, dynamic> sessionScope(String runtimeId) => {
+    'session_id': runtimeId,
+    'profile': ?_profiles[runtimeId],
+  };
 
   /// Every change of [state].
   Stream<HermesConnectionState> get states => _states.stream;

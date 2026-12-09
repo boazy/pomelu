@@ -142,7 +142,7 @@ class _Replay {
     final res = await _retryOnce(
       generation,
       () => _c.call(HermesMethods.sessionEventsSince, {
-        'session_id': id,
+        ..._c.sessionScope(id),
         'last_seen': seen ?? _seqProbe,
       }, HermesTimeouts.rpcReplay),
     );
@@ -193,16 +193,30 @@ class _Replay {
     }
   }
 
+  /// Binds [id] to the new socket. Hermes 0.23 has no `session.activate`: a
+  /// `session.resume` without the transcript subscribes this socket and
+  /// lists the questions still open.
   Future<void> _rebind(String id, int generation) async {
     try {
       final snapshot = await _retryOnce(
         generation,
-        () => _c.call(HermesMethods.sessionActivate, {
-          'session_id': id,
+        () => _c.call(HermesMethods.sessionResume, {
+          ..._c.sessionScope(id),
           'cols': HermesLimits.terminalCols,
+          'source': HermesProtocol.sourceName,
+          'defer_history': true,
           'omit_messages': true,
-        }),
+        }, HermesTimeouts.rpcStartup),
       );
+      _c
+        ..noteSessionOpened(
+          id,
+          subscriptionId: snapshot['subscription_id']?.toString(),
+        )
+        ..noteExecutionGeneration(
+          id,
+          const LooseIntOrNull().fromJson(snapshot['execution_generation']),
+        );
       _c.requests.replay(id, snapshot['open_requests']);
     } on ServerFailure catch (e) {
       _c.requests.replay(id, const <Object?>[]);

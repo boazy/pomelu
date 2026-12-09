@@ -211,10 +211,18 @@ abstract final class HermesProtocol {
   static const int errSessionGone = 4007;
   static const int errImageTooLarge = 4018;
 
-  /// `session.title` refused the title; the text tells a conflict
-  /// ([titleInUseMarker]) from a bad title.
-  static const int errTitleRejected = 4022;
-  static const String titleInUseMarker = 'already in use';
+  /// `session.mutate` operations: take back turns, archive (or restore),
+  /// compact.
+  static const String mutateRewind = 'rewind';
+  static const String mutateArchive = 'archive';
+  static const String mutateCompress = 'compress';
+
+  /// Refusals of a `session.mutate` that named an old revision or run;
+  /// `data` carries the current ones.
+  static const Set<String> staleFenceReasons = {
+    'revision_conflict',
+    'stale_generation',
+  };
 
   /// `prompt.submit` refused the turn: another gateway process has this chat
   /// open ([sessionNotOwned]), or the gateway holds as many chats as it may
@@ -270,14 +278,10 @@ abstract final class HermesMethods {
   static const String sessionList = 'session.list';
   static const String sessionCreate = 'session.create';
   static const String sessionResume = 'session.resume';
-  static const String sessionActivate = 'session.activate';
-  static const String sessionClose = 'session.close';
+  static const String sessionDetach = 'session.detach';
   static const String sessionEventsSince = 'session.events.since';
-  static const String sessionUndo = 'session.undo';
   static const String sessionHistory = 'session.history';
-  static const String sessionTitle = 'session.title';
-  static const String sessionArchive = 'session.archive';
-  static const String sessionCompress = 'session.compress';
+  static const String sessionMutate = 'session.mutate';
   static const String sessionContextBreakdown = 'session.context_breakdown';
   static const String sessionInterrupt = 'session.interrupt';
   static const String processList = 'process.list';

@@ -43,27 +43,23 @@ mixin _Opening on _$ChatController, _Session {
     if (run.live) state = state.copyWith(loading: false, error: e);
   }
 
+  /// The bot's Bot Chat. Hermes 0.23's titled `session.create` opens the
+  /// session holding the title, or makes it: two phones opening at once get
+  /// the same chat.
   Future<SessionResume> _openBotChat(_Run run) async {
-    const title = HermesProtocol.botChatTitle;
     final profile = target.profile;
-    Future<SessionResume> resume(SessionSummary s) =>
-        run.api.resumeSession(storedId: s.openId, profile: profile);
-    final existing = await run.api.findByTitle(profile, title);
-    if (existing != null) return resume(existing);
-    final created = await run.api.createSession(
+    final existing = await run.api.findByTitle(
+      profile,
+      HermesProtocol.botChatTitle,
+    );
+    if (existing != null) {
+      return run.api.resumeSession(storedId: existing.openId, profile: profile);
+    }
+    return run.api.createSession(
       profile: profile,
-      title: title,
+      title: HermesProtocol.botChatTitle,
       hidden: true,
       followProfileConfig: true,
     );
-    try {
-      await run.api.setTitle(created.sessionId, title);
-    } on TitleInUseFailure {
-      // Another writer claimed the title: adopt the winner.
-      final winner = await run.api.findByTitle(profile, title);
-      if (winner != null) return resume(winner);
-      rethrow;
-    }
-    return created;
   }
 }

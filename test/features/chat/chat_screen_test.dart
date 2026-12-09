@@ -315,7 +315,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
-    expect(rig.api.undos, 1);
+    expect(rig.api.rewinds, hasLength(1));
     expect(find.text('what is hermes?'), findsNothing);
   });
 

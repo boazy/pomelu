@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes/core/storage/memory_key_value_store.dart';
 import 'package:hermes/features/chat/domain/chat_message.dart';
 import 'package:hermes/features/chat/domain/slash_command.dart';
 import 'package:hermes/features/chat/presentation/chat_controller.dart';
@@ -35,6 +36,17 @@ class _DropsOnCreate extends ScriptedApi {
   }
 }
 
+/// Hands back the chat it was asked to replace.
+class _ReopensOld extends ScriptedApi {
+  @override
+  Future<SessionResume> createSession({
+    required String profile,
+    String? title,
+    bool hidden = false,
+    bool followProfileConfig = false,
+  }) async => SessionResume(sessionId: runtimeId, storedSessionId: 'stored-1');
+}
+
 Future<ChatRig> open([ScriptedApi? api]) async {
   final rig = bootChat(api: (api ?? ScriptedApi())..rows = _rows);
   await pumpEventQueue();
@@ -53,13 +65,14 @@ void main() {
         final s = stateOf(rig);
         expect(s.storedId, 'stored-new');
         expect(rig.api.archives, [(id: 'rt-1', archived: true)]);
+        expect(rig.store.earlierOf(rig.target.key, 'stored-new'), 'stored-1');
         expect(s.messages, isEmpty);
         expect(s.earlier.map((m) => m.text), ['my cat is Miso', 'ok', '']);
         expect(s.earlier.last.boundary, isTrue);
       },
     );
 
-    test('a failed create leaves the old chat as it was', () async {
+    test('a failed create puts the old chat back as it was', () async {
       final rig = await open(
         ScriptedApi()..nextCreateFailure = const NetworkFailure('down'),
       );
@@ -67,7 +80,20 @@ void main() {
       expect(stateOf(rig).storedId, 'stored-1');
       expect(stateOf(rig).messages, hasLength(2));
       expect(stateOf(rig).error, isA<NetworkFailure>());
-      expect(rig.api.archives, isEmpty);
+      expect(rig.api.archives, [
+        (id: 'rt-1', archived: true),
+        (id: 'rt-1', archived: false),
+      ]);
+    });
+
+    test('a failed archive starts nothing', () async {
+      final api = ScriptedApi();
+      api.archiveFailures['rt-1'] = const ServerFailure('nope');
+      final rig = await open(api);
+      await chatOf(rig).startOver();
+      expect(api.creates, 0);
+      expect(stateOf(rig).storedId, 'stored-1');
+      expect(stateOf(rig).messages, hasLength(2));
     });
 
     test('a create that fails with the connection keeps the chat, shown as '
@@ -82,21 +108,17 @@ void main() {
       expect(stateOf(rig).error, isA<NetworkFailure>());
     });
 
-    test(
-      'a later failure archives the new one and puts the old one back',
-      () async {
-        final rig = await open(
-          ScriptedApi()..nextTitleFailure = const ServerFailure('nope'),
-        );
-        await chatOf(rig).startOver();
-        expect(rig.api.archives, [
-          (id: 'rt-1', archived: true),
-          (id: 'rt-new', archived: true),
-          (id: 'rt-1', archived: false),
-        ]);
-        expect(stateOf(rig).storedId, 'stored-1');
-      },
-    );
+    test('a create that opens the old chat again puts it back', () async {
+      final rig = await open(_ReopensOld());
+      await chatOf(rig).startOver();
+      expect(rig.api.archives, [
+        (id: 'rt-1', archived: true),
+        (id: 'rt-1', archived: false),
+      ]);
+      expect(stateOf(rig).storedId, 'stored-1');
+      expect(stateOf(rig).messages, hasLength(2));
+      expect(stateOf(rig).error, isA<ProtocolFailure>());
+    });
   });
 
   test(
@@ -155,35 +177,26 @@ void main() {
   });
 
   test('after Start over and a restart, the conversation before it loads '
-      'above, with no parent link', () async {
-    // Hermes 0.23 takes no parent_session_id: the new Bot Chat names none,
-    // and the one Start over put away keeps the plain title.
-    DateTime at(int day) => DateTime.utc(2026, 12, day);
-    final api = ScriptedApi();
-    api.chain['stored-1'] = SessionSummary(id: 'stored-1', startedAt: at(9));
-    api.appListed = [
-      SessionSummary(id: 'stored-1', title: 'Bot Chat', startedAt: at(9)),
-      SessionSummary(id: 'before', title: 'Bot Chat', startedAt: at(8)),
-      SessionSummary(id: 'other', title: 'Weather', startedAt: at(7)),
-      SessionSummary(id: 'first', title: 'Bot Chat', startedAt: at(1)),
-    ];
-    api.chain['before'] = SessionSummary(id: 'before', startedAt: at(8));
-    api.chain['first'] = SessionSummary(id: 'first', startedAt: at(1));
-    api.stored['before'] = const [
+      'above through the link this phone kept', () async {
+    // Hermes 0.23 links the new Bot Chat to nothing and lists no hidden
+    // chat: only the phone knows which conversation came before.
+    final kv = MemoryKeyValueStore();
+    final first = bootChat(api: ScriptedApi()..rows = _rows, kv: kv);
+    await pumpEventQueue();
+    first.api.rows = const [];
+    await chatOf(first).startOver();
+    await pumpEventQueue();
+    first.container.dispose();
+
+    final api = ScriptedApi()..botChat = const SessionSummary(id: 'stored-new');
+    api.stored['stored-1'] = const [
       SessionMessage(role: 'user', text: 'before Start over'),
     ];
-    api.stored['first'] = const [
-      SessionMessage(role: 'user', text: 'the very first'),
-    ];
-    final rig = await open(api);
+    final rig = bootChat(api: api, kv: kv);
+    await pumpEventQueue();
     await chatOf(rig).loadEarlier();
-    expect(stateOf(rig).earlierCursor, 'before');
-    await chatOf(rig).loadEarlier();
-    expect(stateOf(rig).earlierCursor, 'first');
-    expect(
-      stateOf(rig).earlier.map((m) => m.text),
-      containsAllInOrder(['the very first', 'before Start over']),
-    );
+    expect(stateOf(rig).earlierCursor, 'stored-1');
+    expect(stateOf(rig).earlier.map((m) => m.text), ['before Start over', '']);
     await chatOf(rig).loadEarlier();
     expect(stateOf(rig).earlierDone, isTrue);
   });
@@ -304,11 +317,11 @@ void main() {
     });
   });
 
-  test('delete from a turn undoes turns until its row is gone', () async {
+  test('delete from a turn takes it back from its opening row', () async {
     final rig = await open();
     final outcome = await chatOf(rig).deleteFrom('row-2');
     expect(outcome, DeleteOutcome.removed);
-    expect(rig.api.undos, 1);
+    expect(rig.api.rewinds, [1]);
     expect(stateOf(rig).messages, isEmpty);
   });
 

@@ -14,9 +14,8 @@ enum DeleteOutcome {
 
 mixin _Edits on _$ChatController, _Session, _Outbox, _Conversations {
   /// Deletes the turn of [id] and every turn after it, from the agent's
-  /// context too. The gateway only undoes the last turn, so it undoes turn
-  /// by turn, reading the history after each step, until the opening row is
-  /// gone; only then is it [DeleteOutcome.removed].
+  /// context too: one `rewind` from the row that opens the turn. Only once
+  /// the gateway took rows back is it [DeleteOutcome.removed].
   Future<DeleteOutcome> deleteFrom(String id) async {
     final run = _live;
     if (run == null || !state.isReady || run.deleting) {
@@ -24,27 +23,17 @@ mixin _Edits on _$ChatController, _Session, _Outbox, _Conversations {
     }
     if (state.running || state.outbox.isNotEmpty) return DeleteOutcome.busy;
     final opener = await _durableRow(run, id, opens: true);
-    if (opener == null) return DeleteOutcome.unsaved;
+    final rowId = opener?.rowId;
+    if (opener == null || rowId == null) return DeleteOutcome.unsaved;
     if (!run.live) return DeleteOutcome.failed;
     run.deleting = true;
     var gone = false;
     try {
-      var left =
-          Transcript.turnsFrom(
-            state.messages,
-            state.messages.indexWhere((m) => m.id == opener.id),
-          ) +
-          AppConfig.deleteUndoSlack;
-      while (true) {
-        final rows = await _onSession(run, run.api.history);
-        if (!rows.any((r) => r.durableId == opener.rowId)) {
-          gone = true;
-          break;
-        }
-        if (left-- <= 0 || await _onSession(run, run.api.undoLastTurn) == 0) {
-          break;
-        }
-      }
+      final removed = await _onSession(
+        run,
+        (runtimeId) => run.api.rewindFrom(runtimeId, rowId),
+      );
+      gone = removed > 0;
       return gone ? DeleteOutcome.removed : DeleteOutcome.failed;
     } on CancelledFailure {
       return DeleteOutcome.failed;

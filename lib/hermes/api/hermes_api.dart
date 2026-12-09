@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io' show HttpHeaders;
 import 'dart:typed_data';
 
+import 'package:uuid/uuid.dart';
+
 import '../client/hermes_client.dart';
 import '../hermes_constants.dart';
 import '../hermes_failure.dart';
@@ -108,6 +110,7 @@ class HermesApi
     bool hidden = false,
     bool followProfileConfig = false,
   }) async => _opened(
+    profile,
     await _client.call(HermesMethods.sessionCreate, {
       'profile': profile,
       'source': HermesProtocol.sourceName,
@@ -124,6 +127,7 @@ class HermesApi
     required String profile,
     bool deferHistory = true,
   }) async => _opened(
+    profile,
     await _client.call(HermesMethods.sessionResume, {
       'session_id': storedId,
       'profile': profile,
@@ -135,9 +139,16 @@ class HermesApi
   );
 
   /// Ends this app's hold on a live session; the stored chat stays and
-  /// resumes later.
+  /// resumes later. Hermes 0.23 drops this socket's subscription
+  /// (`session.detach`); with none held there is nothing to let go of.
   Future<void> closeSession(String runtimeId) async {
-    await _client.call(HermesMethods.sessionClose, {'session_id': runtimeId});
+    final subscription = _client.subscription(runtimeId);
+    if (subscription == null) return;
+    await _client.call(HermesMethods.sessionDetach, {
+      ..._client.sessionScope(runtimeId),
+      'subscription_id': subscription,
+    });
+    _client.dropSubscription(runtimeId);
   }
 
   /// Whether the live session still has work that reports back into it: a
@@ -161,9 +172,11 @@ class HermesApi
     String runtimeId,
   ) async {
     try {
-      return await _client.call(method, {
-        'session_id': runtimeId,
-      }, HermesTimeouts.rpcLiveness);
+      return await _client.call(
+        method,
+        _client.sessionScope(runtimeId),
+        HermesTimeouts.rpcLiveness,
+      );
     } on ServerFailure catch (e) {
       // `subagent.list` also refuses a live session whose socket it does not
       // see yet (4001), so only an unknown method is safe to read as none.
@@ -179,51 +192,35 @@ class HermesApi
     _ => false,
   };
 
-  /// Drops the last user turn and all after it from an idle session;
-  /// returns how many rows went.
-  Future<int> undoLastTurn(String runtimeId) async {
-    final res = await _client.call(HermesMethods.sessionUndo, {
-      'session_id': runtimeId,
-    });
-    return const LooseInt().fromJson(res['removed']);
+  /// Takes back the turn the user row [rowId] opened and every row after
+  /// it, from an idle session; returns how many rows went.
+  Future<int> rewindFrom(String runtimeId, int rowId) async {
+    final res = await _mutate(runtimeId, HermesProtocol.mutateRewind, {
+      'target_message_id': rowId,
+    }, fencesRun: true);
+    return const LooseInt().fromJson(res['rewound_count']);
   }
 
   /// The transcript of a live session.
   Future<List<SessionMessage>> history(String runtimeId) async {
-    final res = await _client.call(HermesMethods.sessionHistory, {
-      'session_id': runtimeId,
-    }, HermesTimeouts.rpcStartup);
+    final res = await _client.call(
+      HermesMethods.sessionHistory,
+      _client.sessionScope(runtimeId),
+      HermesTimeouts.rpcStartup,
+    );
     return _rows(res['messages'], SessionMessage.fromJson, 'message');
   }
 
-  /// Renames a live session; throws [TitleInUseFailure] when another
-  /// session holds [title].
-  Future<void> setTitle(String runtimeId, String title) async {
-    try {
-      await _client.call(HermesMethods.sessionTitle, {
-        'session_id': runtimeId,
-        'title': title,
-      });
-    } on ServerFailure catch (e) {
-      if (e.rpcCode == HermesProtocol.errTitleRejected &&
-          e.message.contains(HermesProtocol.titleInUseMarker)) {
-        throw TitleInUseFailure(e.message, rpcCode: e.rpcCode, data: e.data);
-      }
-      rethrow;
-    }
-  }
-
   /// Archives (or restores) a session and its compression lineage; the
-  /// messages are kept.
+  /// messages are kept. An archived Bot Chat gives up its title, so the
+  /// next titled `session.create` makes a new one.
   Future<void> archiveSession({
     required String sessionId,
     required String profile,
     bool archived = true,
-  }) => _client.call(HermesMethods.sessionArchive, {
-    'session_id': sessionId,
+  }) => _mutate(sessionId, HermesProtocol.mutateArchive, {
     'archived': archived,
-    'profile': profile,
-  });
+  }, profile: profile);
 
   /// The stored row of [storedId], live or not.
   Future<SessionSummary> storedSession({
@@ -290,19 +287,71 @@ class HermesApi
 
   /// Compacts a live session's context into a summary.
   Future<CompressResult> compress(String runtimeId) async => parseObject(
-    await _client.call(HermesMethods.sessionCompress, {
-      'session_id': runtimeId,
-    }, HermesTimeouts.compress),
+    await _mutate(
+      runtimeId,
+      HermesProtocol.mutateCompress,
+      const {},
+      fencesRun: true,
+      timeout: HermesTimeouts.compress,
+    ),
     CompressResult.fromJson,
     what: 'compress result',
   );
 
+  /// One `session.mutate` of [sessionId]. The edit names the revision it
+  /// expects (and, when [fencesRun], the run); this app keeps neither, so
+  /// it asks with none and, as Hermes 0.23 intends, retries once with the
+  /// fences its `revision_conflict` / `stale_generation` refusal carries.
+  /// [profile] routes it, else the bot the session was opened for.
+  Future<Map<String, dynamic>> _mutate(
+    String sessionId,
+    String operation,
+    Map<String, dynamic> payload, {
+    String? profile,
+    bool fencesRun = false,
+    Duration? timeout,
+  }) async {
+    Future<Map<String, dynamic>> send(int revision, int? generation) =>
+        _client.call(HermesMethods.sessionMutate, {
+          ..._client.sessionScope(sessionId),
+          'profile': ?profile,
+          'request_id': const Uuid().v4(),
+          'expected_revision': revision,
+          'operation': operation,
+          'payload': payload,
+          'expected_generation': ?generation,
+        }, timeout);
+    final generation = fencesRun
+        ? _client.executionGeneration(sessionId) ?? 0
+        : null;
+    try {
+      return await send(0, generation);
+    } on ServerFailure catch (e) {
+      final data = e.data;
+      if (data is! Map ||
+          !HermesProtocol.staleFenceReasons.contains(data['reason'])) {
+        rethrow;
+      }
+      final revision = const LooseIntOrNull().fromJson(data['revision']);
+      if (revision == null) rethrow;
+      return send(
+        revision,
+        fencesRun
+            ? const LooseIntOrNull().fromJson(data['execution_generation']) ??
+                  generation
+            : null,
+      );
+    }
+  }
+
   /// What fills a live session's context window, with token estimates.
   Future<ContextBreakdown> contextBreakdown(String runtimeId) async =>
       parseObject(
-        await _client.call(HermesMethods.sessionContextBreakdown, {
-          'session_id': runtimeId,
-        }, HermesTimeouts.rpcStartup),
+        await _client.call(
+          HermesMethods.sessionContextBreakdown,
+          _client.sessionScope(runtimeId),
+          HermesTimeouts.rpcStartup,
+        ),
         ContextBreakdown.fromJson,
         what: 'context breakdown',
       );
@@ -344,17 +393,24 @@ class HermesApi
   /// stops (`execution_generation`; without it: `stale_generation`).
   Future<void> interrupt(String runtimeId) =>
       _client.call(HermesMethods.sessionInterrupt, {
-        'session_id': runtimeId,
+        ..._client.sessionScope(runtimeId),
         'execution_generation': ?_client.executionGeneration(runtimeId),
       });
 
-  /// [_resumed], recording the run the gateway names for the session.
-  SessionResume _opened(Map<String, dynamic> res) {
+  /// [_resumed], recording for the session its bot ([profile]), this
+  /// socket's subscription and the run the gateway names.
+  SessionResume _opened(String profile, Map<String, dynamic> res) {
     final resume = _resumed(res);
-    _client.noteExecutionGeneration(
-      resume.sessionId,
-      const LooseIntOrNull().fromJson(res['execution_generation']),
-    );
+    _client
+      ..noteSessionOpened(
+        resume.sessionId,
+        profile: profile,
+        subscriptionId: res['subscription_id']?.toString(),
+      )
+      ..noteExecutionGeneration(
+        resume.sessionId,
+        const LooseIntOrNull().fromJson(res['execution_generation']),
+      );
     return resume;
   }
 

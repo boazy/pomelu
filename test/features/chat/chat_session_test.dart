@@ -14,7 +14,6 @@ import 'package:hermes/hermes/hermes_constants.dart';
 import 'package:hermes/hermes/hermes_failure.dart';
 import 'package:hermes/hermes/models/session_message.dart';
 import 'package:hermes/hermes/models/session_resume.dart';
-import 'package:hermes/hermes/models/session_summary.dart';
 
 import '../../support/memory_stores.dart';
 import '../../support/scripted_api.dart';
@@ -248,15 +247,6 @@ void main() {
     expect(stateOf(rig).runtimeId, 'rt-new');
   });
 
-  test('a chat another phone titled first is the one opened', () async {
-    final api = _TitleRaceApi()
-      ..nextTitleFailure = const TitleInUseFailure('already in use');
-    bootChat(api: api);
-    await pumpEventQueue();
-    expect(api.creates, 1);
-    expect(api.resumedIds, ['stored-winner']);
-  });
-
   test('waits for the socket, then opens once', () async {
     final rig = bootChat(online: false);
     await pumpEventQueue();
@@ -392,13 +382,4 @@ void main() {
     await pumpEventQueue();
     expect(rig.client.watched, isEmpty);
   });
-}
-
-/// No Bot Chat on the first look; the other writer's on the next.
-class _TitleRaceApi extends ScriptedApi {
-  var _finds = 0;
-
-  @override
-  Future<SessionSummary?> findByTitle(String profile, String title) async =>
-      _finds++ == 0 ? null : const SessionSummary(id: 'stored-winner');
 }

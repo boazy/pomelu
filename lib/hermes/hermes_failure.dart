@@ -20,7 +20,6 @@ sealed class HermesFailure implements Exception {
     HostRefusedFailure() => 'HostRefusedFailure',
     ForbiddenFailure() => 'ForbiddenFailure',
     ProtocolFailure() => 'ProtocolFailure',
-    TitleInUseFailure() => 'TitleInUseFailure',
     ServerFailure() => 'ServerFailure',
     NotSupportedFailure() => 'NotSupportedFailure',
     GatewayTooOldFailure() => 'GatewayTooOldFailure',
@@ -101,12 +100,6 @@ base class ServerFailure extends HermesFailure {
 
   /// The error's data or the response body.
   final Object? data;
-}
-
-/// `session.title` refused a title another session holds.
-final class TitleInUseFailure extends ServerFailure {
-  /// A title conflict.
-  const TitleInUseFailure(super.message, {super.rpcCode, super.data});
 }
 
 /// `prompt.submit` refused the turn ([HermesProtocol.errSessionBusy]).

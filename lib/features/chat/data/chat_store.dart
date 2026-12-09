@@ -147,6 +147,25 @@ class ChatStore {
     ids.isEmpty ? null : (ids.toList()..sort()),
   );
 
+  /// The conversation Start over put away before [storedId] in [target].
+  /// Hermes 0.23 links the new Bot Chat to nothing, and lists no hidden
+  /// chat, so only this phone knows the way back.
+  String? earlierOf(String target, String storedId) {
+    final json = _read(_key(PreferenceKeys.chatEarlierPrefix, target));
+    final previous = json is Map ? json[storedId] : null;
+    return previous is String && previous.isNotEmpty ? previous : null;
+  }
+
+  /// Records that [previous] came before [storedId] in [target].
+  Future<void> saveEarlier(String target, String storedId, String previous) {
+    final key = _key(PreferenceKeys.chatEarlierPrefix, target);
+    final json = _read(key);
+    return _write(key, {
+      if (json is Map<String, dynamic>) ...json,
+      storedId: previous,
+    });
+  }
+
   String get _lastBotKey => gateway.isEmpty
       ? PreferenceKeys.lastProfile
       : '${PreferenceKeys.lastProfile}|$gateway';

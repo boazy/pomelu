@@ -51,10 +51,6 @@ abstract final class AppConfig {
   /// asks again.
   static const Duration earlierRetryAfter = Duration(seconds: 10);
 
-  /// Undo steps a delete may take past the turns it counted, for rows the
-  /// gateway stores per tool call, before it gives up.
-  static const int deleteUndoSlack = 3;
-
   /// Sent (not shown) for a turn of pictures and no words: the agent needs
   /// a question.
   static const String imageOnlyPrompt = 'What do you see in this image?';
