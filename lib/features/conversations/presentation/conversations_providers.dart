@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/platform/app_visibility.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../hermes/api/hermes_api.dart';
 import '../../../hermes/hermes_constants.dart';
 import '../../../hermes/hermes_failure.dart';
 import '../../../hermes/models/session_summary.dart';
@@ -12,20 +13,25 @@ import '../../connection/presentation/connection_providers.dart';
 
 part 'conversations_providers.g.dart';
 
-/// Bot [profile]'s conversations: the ids of its Bot Chat (with its
-/// compacted parts), and the others from every app and platform, newest
-/// first. Read each time the sheet opens.
+/// Bot [profile]'s conversations: the ids of its Bot Chat (its stored id
+/// and the part it continues in), and the others from every app and
+/// platform, newest first. Read each time the sheet opens.
 typedef BotConversations = ({Set<String> botChat, List<SessionSummary> others});
 
 @riverpod
 Future<BotConversations> botConversations(Ref ref, String profile) async {
   final api = ref.watch(hermesApiProvider);
   if (api == null) throw NetworkFailure.notConnected;
+  // The Bot Chat is hidden, so `GET /api/sessions` leaves it out; the title
+  // lookup the chat opens it with finds it.
+  final lookup = _botChat(api, profile);
   final rows = await api.botConversations(profile: profile);
+  final botChat = await lookup;
   bool isBotChat(SessionSummary s) =>
       s.title.startsWith(HermesProtocol.botChatTitle);
   return (
     botChat: {
+      if (botChat != null) ...{botChat.id, botChat.openId},
       for (final s in rows)
         if (isBotChat(s)) s.id,
     },
@@ -34,6 +40,17 @@ Future<BotConversations> botConversations(Ref ref, String profile) async {
         if (!isBotChat(s)) s,
     ],
   );
+}
+
+/// The Bot Chat, or null when the lookup failed: the list still shows,
+/// only without the Bot Chat's waiting mark.
+Future<SessionSummary?> _botChat(HermesApi api, String profile) async {
+  try {
+    return await api.findByTitle(profile, HermesProtocol.botChatTitle);
+  } on HermesFailure catch (e) {
+    log.w('bot chat lookup failed', error: e);
+    return null;
+  }
 }
 
 /// The conversations of bot [profile] whose agent waits on the user (an
