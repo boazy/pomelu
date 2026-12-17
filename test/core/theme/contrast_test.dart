@@ -104,6 +104,7 @@ void main() {
       _expectAll({
         ...on('inputOutline', c.inputOutline, edges),
         ...on('accent', c.accent, edges),
+        ...on('attention', c.attention, edges),
         for (final (i, series) in c.chart.indexed)
           ...on('chart[$i]', series, edges),
       }, _graphic);

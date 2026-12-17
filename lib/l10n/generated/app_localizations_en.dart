@@ -1848,6 +1848,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conversationsUntitled => 'Untitled conversation';
 
   @override
+  String get conversationsActionWaiting =>
+      'Conversations: a question is waiting for you';
+
+  @override
   String get conversationsWaiting => 'Waiting for you';
 
   @override

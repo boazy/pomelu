@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/platform/app_visibility.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../hermes/hermes_constants.dart';
 import '../../../hermes/hermes_failure.dart';
@@ -8,28 +12,80 @@ import '../../connection/presentation/connection_providers.dart';
 
 part 'conversations_providers.g.dart';
 
-/// One row of a bot's Conversations sheet.
-typedef ConversationRow = ({SessionSummary session, bool waiting});
+/// Bot [profile]'s conversations: the ids of its Bot Chat (with its
+/// compacted parts), and the others from every app and platform, newest
+/// first. Read each time the sheet opens.
+typedef BotConversations = ({Set<String> botChat, List<SessionSummary> others});
 
-/// Bot [profile]'s conversations besides its Bot Chat, from every app and
-/// platform, newest first; [ConversationRow.waiting] when the agent waits on
-/// the user there. Read each time the sheet opens.
 @riverpod
-Future<List<ConversationRow>> botConversations(Ref ref, String profile) async {
+Future<BotConversations> botConversations(Ref ref, String profile) async {
   final api = ref.watch(hermesApiProvider);
   if (api == null) throw NetworkFailure.notConnected;
-  final marks = api.waitingSessions(profile).catchError((Object e) {
-    // The list still helps without the marks.
-    log.w('waiting sessions unknown', error: e);
-    return <String>{};
-  });
   final rows = await api.botConversations(profile: profile);
-  final waiting = await marks;
-  return [
-    for (final s in rows)
-      if (!s.title.startsWith(HermesProtocol.botChatTitle))
-        (session: s, waiting: waiting.contains(s.id)),
-  ];
+  bool isBotChat(SessionSummary s) =>
+      s.title.startsWith(HermesProtocol.botChatTitle);
+  return (
+    botChat: {
+      for (final s in rows)
+        if (isBotChat(s)) s.id,
+    },
+    others: [
+      for (final s in rows)
+        if (!isBotChat(s)) s,
+    ],
+  );
+}
+
+/// The conversations of bot [profile] whose agent waits on the user (an
+/// approval or a question), by id; empty while not connected or unknown.
+///
+/// Read every [HermesTimeouts.waitingPoll] while the app is on screen, at
+/// once when it comes back, and when a question opens or closes in a
+/// session this app watches. Questions in the other sessions reach the app
+/// only through this read.
+@riverpod
+class WaitingConversations extends _$WaitingConversations {
+  @override
+  Future<Set<String>> build(String profile) async {
+    final api = ref.watch(hermesApiProvider);
+    if (api == null) return const {};
+    final router = ref.watch(serverRequestRouterProvider);
+    final subs = [
+      if (router != null) ...[
+        router.arrivals.listen((_) => unawaited(refresh())),
+        router.closed.listen((_) => unawaited(refresh())),
+      ],
+    ];
+    final timer = Timer.periodic(HermesTimeouts.waitingPoll, (_) {
+      if (appIsVisible) unawaited(refresh());
+    });
+    final lifecycle = AppLifecycleListener(onShow: () => unawaited(refresh()));
+    ref.onDispose(() {
+      timer.cancel();
+      lifecycle.dispose();
+      for (final s in subs) {
+        unawaited(s.cancel());
+      }
+    });
+    return await _read() ?? const {};
+  }
+
+  /// Reads the list again; a failed read keeps the last one.
+  Future<void> refresh() async {
+    final ids = await _read();
+    if (ids != null && ref.mounted) state = AsyncData(ids);
+  }
+
+  Future<Set<String>?> _read() async {
+    final api = ref.read(hermesApiProvider);
+    if (api == null) return const {};
+    try {
+      return await api.waitingSessions(profile);
+    } on Object catch (e) {
+      log.w('waiting sessions unknown', error: e);
+      return null;
+    }
+  }
 }
 
 /// The title of conversation [sessionId] of [profile] for its header; empty

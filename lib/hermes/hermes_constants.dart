@@ -61,6 +61,11 @@ abstract final class HermesTimeouts {
   static const Duration rpcStartup = Duration(seconds: 60);
   static const Duration slashExec = Duration(seconds: 90);
   static const Duration actionPoll = Duration(seconds: 2);
+
+  /// How often the chat header asks which of a bot's conversations wait on
+  /// the user: questions in sessions the app does not watch arrive no other
+  /// way.
+  static const Duration waitingPoll = Duration(seconds: 15);
   static const Duration gatewayRestart = Duration(minutes: 5);
 
   static const Duration hermesUpdate = Duration(minutes: 30);

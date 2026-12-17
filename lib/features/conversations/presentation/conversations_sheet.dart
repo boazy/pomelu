@@ -13,7 +13,8 @@ import 'conversations_providers.dart';
 
 /// Bot [profile]'s conversations: its Bot Chat first, then the others,
 /// whichever app or platform started them (Hermes Desktop, the Webapp,
-/// Telegram, a cron job), newest first. A tap opens one.
+/// Telegram, a cron job), newest first, each marked while the agent waits
+/// on the user there. A tap opens one.
 Future<void> showConversations(BuildContext context, String profile) =>
     AppSheet.show<void>(
       context,
@@ -43,6 +44,8 @@ class ConversationsSheet extends ConsumerWidget {
     final l10n = context.l10n;
     final spacing = context.spacing;
     final rows = ref.watch(botConversationsProvider(profile));
+    final waiting =
+        ref.watch(waitingConversationsProvider(profile)).value ?? const {};
     void open(String route) {
       Navigator.of(context).pop();
       onOpen(route);
@@ -56,33 +59,34 @@ class ConversationsSheet extends ConsumerWidget {
           key: const Key('conversations-bot-chat'),
           icon: CupertinoIcons.chat_bubble_fill,
           title: l10n.conversationsBotChat,
+          waiting: rows.value?.botChat.any(waiting.contains) ?? false,
           onTap: () => open(Routes.chatPath(profile)),
         ),
         ...switch (rows) {
-          AsyncData(:final value) when value.isEmpty => [
+          AsyncData(:final value) when value.others.isEmpty => [
             _Note(text: l10n.conversationsEmpty),
           ],
           AsyncData(:final value) => [
-            for (final row in value)
+            for (final session in value.others)
               _Row(
-                key: Key('conversation-${row.session.id}'),
+                key: Key('conversation-${session.id}'),
                 icon: CupertinoIcons.chat_bubble_2,
-                title: row.session.title.isNotEmpty
-                    ? row.session.title
-                    : row.session.preview.isNotEmpty
-                    ? row.session.preview
+                title: session.title.isNotEmpty
+                    ? session.title
+                    : session.preview.isNotEmpty
+                    ? session.preview
                     : l10n.conversationsUntitled,
                 detail: [
-                  if (row.session.source.isNotEmpty)
-                    l10n.conversationsFrom(row.session.source),
+                  if (session.source.isNotEmpty)
+                    l10n.conversationsFrom(session.source),
                   relativeTime(
                     l10n,
-                    row.session.lastActive ?? row.session.startedAt,
+                    session.lastActive ?? session.startedAt,
                     DateTime.now(),
                   ),
                 ].where((s) => s.isNotEmpty).join(' · '),
-                waiting: row.waiting,
-                onTap: () => open(Routes.sessionPath(profile, row.session.id)),
+                waiting: waiting.contains(session.id),
+                onTap: () => open(Routes.sessionPath(profile, session.id)),
               ),
           ],
           AsyncError(:final error) => [
@@ -165,7 +169,7 @@ class _Row extends StatelessWidget {
                         Padding(
                           padding: EdgeInsets.only(top: spacing.xxs),
                           child: StatusDot(
-                            kind: StatusKind.warn,
+                            kind: StatusKind.attention,
                             label: context.l10n.conversationsWaiting,
                           ),
                         ),

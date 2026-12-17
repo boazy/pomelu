@@ -4,7 +4,7 @@ import '../theme/tokens.dart';
 import 'pulse_fade.dart';
 
 /// What a [StatusDot] reports; `busy` pulses.
-enum StatusKind { ok, busy, warn, off }
+enum StatusKind { ok, busy, warn, attention, off }
 
 /// Small colored dot, optionally followed by a label.
 class StatusDot extends StatelessWidget {
@@ -39,6 +39,7 @@ class StatusDot extends StatelessWidget {
                 StatusKind.ok => colors.success,
                 StatusKind.busy => colors.accent,
                 StatusKind.warn => colors.warning,
+                StatusKind.attention => colors.attention,
                 StatusKind.off => colors.textTertiary,
               },
           shape: BoxShape.circle,

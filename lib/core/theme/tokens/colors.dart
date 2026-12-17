@@ -23,6 +23,7 @@ class HermesColors {
     required this.track,
     required this.success,
     required this.warning,
+    required this.attention,
     required this.danger,
     required this.onDanger,
     required this.dangerSoft,
@@ -66,6 +67,10 @@ class HermesColors {
   final Color track;
   final Color success;
   final Color warning;
+
+  /// Something waits on the user (a dot on a button): orange, not the
+  /// alarm of [danger]. A graphic: 3:1 on the backgrounds.
+  final Color attention;
   final Color danger;
   final Color onDanger;
 
@@ -111,6 +116,7 @@ class HermesColors {
     track: Color(0xFFD1D1D6),
     success: Color(0xFF1D744A),
     warning: Color(0xFF886210),
+    attention: Color(0xFFC65A00),
     danger: Color(0xFFB91419),
     onDanger: Color(0xFFFFFFFF),
     dangerSoft: Color(0x26B91419),
@@ -149,6 +155,7 @@ class HermesColors {
     track: Color(0xFF48484A),
     success: Color(0xFF4CCB8A),
     warning: Color(0xFFF0B84A),
+    attention: Color(0xFFFF9F43),
     danger: Color(0xFFFF858A),
     onDanger: Color(0xFF0B0F1E),
     dangerSoft: Color(0x2EFF6B70),
@@ -190,6 +197,7 @@ class HermesColors {
     track: track,
     success: success,
     warning: warning,
+    attention: attention,
     danger: danger,
     onDanger: onDanger,
     dangerSoft: dangerSoft,
@@ -224,6 +232,7 @@ class HermesColors {
       track: c((x) => x.track),
       success: c((x) => x.success),
       warning: c((x) => x.warning),
+      attention: c((x) => x.attention),
       danger: c((x) => x.danger),
       onDanger: c((x) => x.onDanger),
       dangerSoft: c((x) => x.dangerSoft),

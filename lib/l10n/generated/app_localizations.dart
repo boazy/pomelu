@@ -3160,6 +3160,12 @@ abstract class AppLocalizations {
   /// **'Untitled conversation'**
   String get conversationsUntitled;
 
+  /// Chat header Conversations button while another conversation of the bot waits on an answer or approval (it shows an orange dot).
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations: a question is waiting for you'**
+  String get conversationsActionWaiting;
+
   /// Badge on a conversation whose agent waits on an answer or approval.
   ///
   /// In en, this message translates to:

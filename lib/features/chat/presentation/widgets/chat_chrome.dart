@@ -108,12 +108,13 @@ class ChatTopActions extends StatelessWidget {
                   ContextMeterAction(target: target),
                   ScreenAction(profile: target.profile),
                 ],
-                AppIconButton(
-                  key: const Key('chat-top-conversations'),
-                  icon: CupertinoIcons.chat_bubble_2,
-                  tooltip: context.l10n.conversationsAction,
-                  onPressed: () =>
-                      unawaited(showConversations(context, target.profile)),
+                Consumer(
+                  builder: (context, ref, _) => ConversationsAction(
+                    profile: target.profile,
+                    current: ref.watch(
+                      chatControllerProvider(target).select((s) => s.storedId),
+                    ),
+                  ),
                 ),
                 SizedBox(width: spacing.iconGap),
                 AppIconButton(
@@ -127,6 +128,38 @@ class ChatTopActions extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The bot's Conversations button, with an orange dot while the agent
+/// waits on the user in another of its conversations than [current] (the
+/// one on screen, whose card is already in view).
+class ConversationsAction extends ConsumerWidget {
+  const ConversationsAction({
+    required this.profile,
+    required this.current,
+    super.key,
+  });
+
+  final String profile;
+  final String current;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting = ref.watch(
+      waitingConversationsProvider(profile)
+          .select((ids) => ids.value?.any((id) => id != current) ?? false),
+    );
+    return AppIconButton(
+      key: const Key('chat-top-conversations'),
+      icon: CupertinoIcons.chat_bubble_2,
+      tooltip: waiting
+          ? context.l10n.conversationsActionWaiting
+          : context.l10n.conversationsAction,
+      badge: waiting,
+      badgeColor: context.colors.attention,
+      onPressed: () => unawaited(showConversations(context, profile)),
     );
   }
 }

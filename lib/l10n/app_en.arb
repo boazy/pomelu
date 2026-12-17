@@ -671,6 +671,8 @@
   "@conversationsBotChat": {"description": "First row of the Conversations sheet: the bot's own chat in this app."},
   "conversationsEmpty": "No other conversations",
   "conversationsUntitled": "Untitled conversation",
+  "conversationsActionWaiting": "Conversations: a question is waiting for you",
+  "@conversationsActionWaiting": {"description": "Chat header Conversations button while another conversation of the bot waits on an answer or approval (it shows an orange dot)."},
   "conversationsWaiting": "Waiting for you",
   "@conversationsWaiting": {"description": "Badge on a conversation whose agent waits on an answer or approval."},
   "conversationsFrom": "From {source}",

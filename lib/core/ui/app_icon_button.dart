@@ -15,6 +15,7 @@ class AppIconButton extends StatelessWidget {
     this.child,
     this.onPressed,
     this.badge = false,
+    this.badgeColor,
     this.filled = false,
     this.busy = false,
     this.disc = false,
@@ -38,6 +39,7 @@ class AppIconButton extends StatelessWidget {
        disc = false,
        child = null,
        badge = false,
+       badgeColor = null,
        filled = false;
 
   final IconData? icon;
@@ -47,8 +49,9 @@ class AppIconButton extends StatelessWidget {
   /// Null disables and dims the button.
   final VoidCallback? onPressed;
 
-  /// An accent dot at the top-end corner.
+  /// A dot at the top-end corner, [badgeColor] or the accent.
   final bool badge;
+  final Color? badgeColor;
 
   /// An accent fill instead of the surface.
   final bool filled;
@@ -132,7 +135,7 @@ class AppIconButton extends StatelessWidget {
         opacity: onPressed == null ? surfaces.disabledOpacity : 1,
         child: badge
             ? Badge(
-                backgroundColor: colors.accent,
+                backgroundColor: badgeColor ?? colors.accent,
                 smallSize: spacing.sm,
                 child: button,
               )
