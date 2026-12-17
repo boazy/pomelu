@@ -28,10 +28,14 @@ import 'widgets/shell_shortcuts.dart';
 /// Adaptive shell: the sidebar is an elevated drawer on compact layouts and a
 /// persistent pane from medium up; the chat fills the rest.
 class ChatShellScreen extends ConsumerStatefulWidget {
-  const ChatShellScreen({super.key, this.profile});
+  const ChatShellScreen({super.key, this.profile, this.session});
 
   /// Bot name from the route, null on `/`.
   final String? profile;
+
+  /// Another conversation of the bot (its stored session id), null for its
+  /// Bot Chat.
+  final String? session;
 
   @override
   ConsumerState<ChatShellScreen> createState() => _ChatShellScreenState();
@@ -58,8 +62,12 @@ class _ChatShellScreenState extends ConsumerState<ChatShellScreen>
     return _chatKey!;
   }
 
-  ChatTarget? get _target =>
-      widget.profile == null ? null : ChatTarget.bot(widget.profile!);
+  ChatTarget? get _target => switch ((widget.profile, widget.session)) {
+    (null, _) => null,
+    (final profile?, final session?) when session.isNotEmpty =>
+      ChatTarget.session(profile, session),
+    (final profile?, _) => ChatTarget.bot(profile),
+  };
 
   @override
   void initState() {
@@ -144,7 +152,15 @@ class _ChatShellScreenState extends ConsumerState<ChatShellScreen>
       if (known) {
         // The link has chosen: the last-used chat must not take over.
         _autoNavigated = true;
-        context.go(pending.routeTo(ChatTarget.bot(share.profile!), share));
+        final session = share.session ?? '';
+        context.go(
+          pending.routeTo(
+            session.isEmpty
+                ? ChatTarget.bot(share.profile!)
+                : ChatTarget.session(share.profile!, session),
+            share,
+          ),
+        );
         return;
       }
       log.w('deep link names an unknown bot: ${share.profile}');

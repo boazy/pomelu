@@ -188,7 +188,10 @@ class _ComposerState extends ConsumerState<Composer> with _ComposerInput {
                 onTapOutside: (_) =>
                     setState(() => _paletteDismissedFor = _text.text),
                 child: SlashPalette(
-                  suggestions: SlashCommand.suggest(_text.text),
+                  suggestions: SlashCommand.suggest(
+                    _text.text,
+                    botChat: widget.target.isBotChat,
+                  ),
                   onPick: (c) => unawaited(_runSlash(c)),
                 ),
               ),

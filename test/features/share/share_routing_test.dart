@@ -117,6 +117,15 @@ void main() {
           builder: (context, state) => ChatShellScreen(
             profile: state.pathParameters[Routes.profileParam],
           ),
+          routes: [
+            GoRoute(
+              path: Routes.session,
+              builder: (context, state) => ChatShellScreen(
+                profile: state.pathParameters[Routes.profileParam],
+                session: state.pathParameters[Routes.sessionParam],
+              ),
+            ),
+          ],
         ),
         GoRoute(
           path: Routes.settings,
@@ -197,6 +206,29 @@ void main() {
     ];
     expect(seeded, contains((const ChatTarget.bot('nova').key, 'hello there')));
     expect(find.byType(ShareTargetScreen), findsNothing);
+  });
+
+  testWidgets("a question's notification opens the conversation it waits "
+      "in, over the bot's chat", (tester) async {
+    await pumpApp(tester);
+
+    // What `PushService.kt` puts in the tap's link for a question asked in
+    // a session another app started.
+    await receive(
+      tester,
+      const IncomingShare(id: '1', profile: 'nova', session: 'local-c19'),
+    );
+
+    expect(location(), Routes.sessionPath('nova', 'local-c19'));
+    expect(container.read(pendingShareProvider), isNull);
+    final shell = tester.widget<ChatShellScreen>(
+      find.byType(ChatShellScreen).last,
+    );
+    expect((shell.profile, shell.session), ('nova', 'local-c19'));
+
+    router.pop();
+    await settle(tester);
+    expect(location(), Routes.chatPath('nova'), reason: 'back: the Bot Chat');
   });
 
   testWidgets('a bot the gateway does not have never gets a chat: the picker '

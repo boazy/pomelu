@@ -9,6 +9,7 @@ import 'package:hermes/hermes/hermes_constants.dart';
 import 'package:hermes/hermes/hermes_failure.dart';
 import 'package:hermes/hermes/models/bot_screen.dart';
 import 'package:hermes/hermes/models/gateway_action.dart';
+import 'package:hermes/hermes/requests/server_request.dart';
 
 import '../support/fixtures.dart';
 import 'support/loopback_gateway.dart';
@@ -580,6 +581,120 @@ void main() {
           const RpcError(HermesProtocol.errMethodNotFound, 'method not found');
       expect(await api.screenStatus('nova'), isNull);
     });
+
+    test('a conversation opened for the first time shows the question it '
+        'waits on, and the answer goes back as clarify.respond', () async {
+      // Started elsewhere (Hermes Desktop): this socket never watched it.
+      gateway.rpc['session.resume'] = (_) => const RpcResult({
+        'session_id': 'local-9',
+        'stored_session_id': 'local-9',
+        'execution_generation': 4,
+        'prompts': [
+          {
+            'kind': 'clarify',
+            'prompt_id': 'clr-1',
+            'execution_generation': 4,
+            'question': 'Continue?',
+            'choices': ['yes', 'no'],
+            'multi_select': false,
+          },
+        ],
+      });
+      gateway.rpc['clarify.respond'] = (_) =>
+          const RpcResult({'status': 'resolved', 'prompt_id': 'clr-1'});
+      final rang = <String>[];
+      final sub = client.requests.arrivals.listen((r) => rang.add(r.id));
+
+      await api.resumeSession(storedId: 'local-9', profile: 'nova');
+
+      final asked = client.requests.pendingFor('local-9')! as ClarifyRequest;
+      expect(asked.questions.single.question, 'Continue?');
+      expect(asked.questions.single.choices, ['yes', 'no']);
+      expect(rang, isEmpty, reason: 'a snapshot rang when it was asked');
+
+      final answer = gateway.nextCall('clarify.respond');
+      expect(client.requests.answerClarify('clr-1', {'clr-1': 'yes'}), isTrue);
+      expect(await answer, {
+        'session_id': 'local-9',
+        'profile': 'nova',
+        'execution_generation': 4,
+        'prompt_id': 'clr-1',
+        'answer': 'yes',
+      });
+      expect(client.requests.pendingFor('local-9'), isNull);
+      await sub.cancel();
+    });
+
+    test(
+      'an approval event rings and is answered with approval.respond; a '
+      'settled one goes, and so does one the next resume does not list',
+      () async {
+        final resumed = <String, dynamic>{
+          'session_id': 'local-9',
+          'stored_session_id': 'local-9',
+          'execution_generation': 2,
+          'prompts': <Object?>[],
+        };
+        gateway.rpc['session.resume'] = (_) => RpcResult(resumed);
+        gateway.rpc['approval.respond'] = (_) =>
+            const RpcResult({'status': 'resolved', 'prompt_id': 'apr-1'});
+        await api.resumeSession(storedId: 'local-9', profile: 'nova');
+        final rang = client.requests.arrivals.first;
+
+        Map<String, dynamic> approval(String id) => {
+          'kind': 'approval',
+          'prompt_id': id,
+          'execution_generation': 2,
+          'command': 'exec printf approval-test',
+          'description': 'MCP tool call',
+          'choices': ['once', 'deny'],
+        };
+        gateway.sendEvent(
+          'approval.request',
+          sessionId: 'local-9',
+          payload: approval('apr-1'),
+        );
+        final asked = await rang.timeout(const Duration(seconds: 5));
+        expect(asked, isA<ApprovalRequest>());
+        expect((asked as ApprovalRequest).choices, ['once', 'deny']);
+        expect(asked.description, 'MCP tool call');
+
+        final answer = gateway.nextCall('approval.respond');
+        expect(client.requests.answerApproval('apr-1', 'once'), isTrue);
+        expect(await answer, {
+          'session_id': 'local-9',
+          'profile': 'nova',
+          'execution_generation': 2,
+          'prompt_id': 'apr-1',
+          'choice': 'once',
+        });
+
+        final closed = client.requests.closed.first;
+        gateway
+          ..sendEvent(
+            'approval.request',
+            sessionId: 'local-9',
+            payload: approval('apr-2'),
+          )
+          ..sendEvent(
+            'approval.settled',
+            sessionId: 'local-9',
+            payload: {'prompt_id': 'apr-2', 'execution_generation': 2},
+          );
+        expect(await closed.timeout(const Duration(seconds: 5)), 'apr-2');
+
+        gateway.sendEvent(
+          'approval.request',
+          sessionId: 'local-9',
+          payload: approval('apr-3'),
+        );
+        await client.requests.arrivals.first.timeout(
+          const Duration(seconds: 5),
+        );
+        await api.resumeSession(storedId: 'local-9', profile: 'nova');
+        expect(client.requests.pendingFor('local-9'), isNull);
+      },
+    );
   });
 
   group('over REST', () {
@@ -591,6 +706,29 @@ void main() {
       await api.deleteProfile('my bot');
       expect(last().method, 'DELETE');
     });
+
+    test(
+      "a bot's conversations: every source, the most recent first",
+      () async {
+        gateway.routes['GET /api/sessions'] = (_) => reply({
+          'sessions': [
+            {'id': 'local-1', 'title': 'Drive cleanup', 'source': 'desktop'},
+            {'id': '', 'title': 'no id'},
+          ],
+        });
+
+        final rows = await api.botConversations(profile: 'nova');
+
+        expect(rows.map((r) => (r.id, r.source, r.profile)), [
+          ('local-1', 'desktop', 'nova'),
+        ]);
+        expect(last().query, {
+          'profile': 'nova',
+          'order': 'recent',
+          'limit': '${HermesLimits.conversationListRows}',
+        });
+      },
+    );
 
     test('stored sessions: one row, the newest page, escaped ids', () async {
       gateway.routes['GET /api/sessions/a%20b%2Fc'] = (_) =>

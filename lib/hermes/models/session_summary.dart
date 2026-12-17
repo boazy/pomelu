@@ -17,6 +17,10 @@ abstract class SessionSummary with _$SessionSummary {
     @LooseString() @Default('') String preview,
     @LooseString() @Default('') String profile,
     @LooseString() @Default('') String model,
+
+    /// The client or platform that started it (`gui` for this app,
+    /// `desktop`, `telegram`, `cron`, ...); only on a REST list row.
+    @LooseString() @Default('') String source,
     @JsonKey(name: 'last_active', fromJson: dateTimeFromEpochSeconds)
     DateTime? lastActive,
     @JsonKey(name: 'started_at', fromJson: dateTimeFromEpochSeconds)

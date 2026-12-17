@@ -122,7 +122,7 @@ class NotificationPolicy {
       title: title,
       body: _summarize(body),
       channelId: NotificationChannels.alerts,
-      deepLink: deepLinkFor(ref),
+      deepLink: requestLinkFor(ref, request.sessionId),
       tag: requestTag(request.id),
     );
   }
@@ -153,7 +153,23 @@ class NotificationPolicy {
   }
 
   /// The tag of request [id]'s notification, retracted once it is answered.
+  /// A push for the same prompt (`PushService.kt`) posts under it too, so
+  /// one replaces the other.
   static String requestTag(String id) => 'request/$id';
+
+  /// Where a question's tap goes: the conversation it waits in. The Bot
+  /// Chat, and a session not known yet, open as the bot's chat.
+  static String requestLinkFor(SessionRef? ref, String sessionId) {
+    if (ref == null || !ref.canDeepLink) return Routes.home;
+    final id = ref.storedId.isNotEmpty ? ref.storedId : sessionId;
+    final title = ref.title;
+    if (id.isEmpty ||
+        title.isEmpty ||
+        title.startsWith(HermesProtocol.botChatTitle)) {
+      return Routes.chatPath(ref.profile);
+    }
+    return Routes.sessionPath(ref.profile, id);
+  }
 
   /// The tag of bot [profile]'s message row, retracted when its chat opens.
   static String messageTag(String profile) => 'message/$profile';

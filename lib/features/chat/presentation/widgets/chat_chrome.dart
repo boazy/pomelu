@@ -2,25 +2,31 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/routes.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/ui/ui.dart';
 import '../../../../core/utils/l10n_ext.dart';
 import '../../../bot_details/presentation/widgets/bot_details_sheet.dart';
 import '../../../bot_screen/presentation/widgets/screen_action.dart';
+import '../../../conversations/presentation/conversations_providers.dart';
+import '../../../conversations/presentation/conversations_sheet.dart';
 import '../../domain/chat_target.dart';
 import '../../domain/model_catalog.dart';
 import '../chat_controller.dart';
 import 'context_meter.dart';
 import 'message_search.dart';
 
-/// The chat pane's header: the bot's name over its model in a glass
-/// capsule that opens the bot's details, then hidden messages, the context
-/// ring, the bot's screen (when it has one) and find as glass buttons, in
-/// the reading column. It has no bar: the transcript scrolls on under the
-/// floating glass. On a narrow pane (by the pane's width, not the window's)
-/// hidden messages and the screen fold into one overflow menu.
+/// The chat pane's header: the bot's name (another conversation's title)
+/// over its model in a glass capsule that opens the bot's details, then
+/// hidden messages, the context ring, the bot's screen (when it has one),
+/// the bot's conversations and find as glass buttons, in the reading
+/// column. It has no bar: the transcript scrolls on under the floating
+/// glass. On a narrow pane (by the pane's width, not the window's) hidden
+/// messages and the screen fold into one overflow menu. Another
+/// conversation leads with a way back to the Bot Chat.
 class ChatTopActions extends StatelessWidget {
   const ChatTopActions({
     required this.target,
@@ -46,20 +52,44 @@ class ChatTopActions extends StatelessWidget {
           child: ReadingColumn(
             child: Row(
               children: [
-                if (onOpenSidebar != null)
+                if (target case SessionTarget(:final profile)) ...[
+                  AppIconButton(
+                    key: const Key('chat-top-back'),
+                    icon: CupertinoIcons.chevron_back,
+                    tooltip: context.l10n.conversationsBack,
+                    onPressed: () => context.go(Routes.chatPath(profile)),
+                  ),
+                  SizedBox(width: spacing.iconGap),
+                ] else if (onOpenSidebar != null) ...[
                   AppIconButton(
                     key: const Key('chat-top-menu'),
                     icon: CupertinoIcons.line_horizontal_3,
                     tooltip: context.l10n.actionOpenMenu,
                     onPressed: onOpenSidebar,
                   ),
-                if (onOpenSidebar != null) SizedBox(width: spacing.iconGap),
+                  SizedBox(width: spacing.iconGap),
+                ],
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Consumer(
                       builder: (context, ref, _) => _ChatTitle(
-                        name: botName,
+                        name: switch (target) {
+                          BotTarget() => botName,
+                          SessionTarget(:final profile, :final sessionId) =>
+                            _orUntitled(
+                              context,
+                              ref
+                                      .watch(
+                                        conversationTitleProvider(
+                                          profile,
+                                          sessionId,
+                                        ),
+                                      )
+                                      .value ??
+                                  '',
+                            ),
+                        },
                         model: ref.watch(
                           chatControllerProvider(target).select((s) => s.model),
                         ),
@@ -79,6 +109,14 @@ class ChatTopActions extends StatelessWidget {
                   ScreenAction(profile: target.profile),
                 ],
                 AppIconButton(
+                  key: const Key('chat-top-conversations'),
+                  icon: CupertinoIcons.chat_bubble_2,
+                  tooltip: context.l10n.conversationsAction,
+                  onPressed: () =>
+                      unawaited(showConversations(context, target.profile)),
+                ),
+                SizedBox(width: spacing.iconGap),
+                AppIconButton(
                   key: const Key('chat-top-search'),
                   icon: CupertinoIcons.search,
                   tooltip: context.l10n.chatSearchOpen,
@@ -92,6 +130,9 @@ class ChatTopActions extends StatelessWidget {
     );
   }
 }
+
+String _orUntitled(BuildContext context, String title) =>
+    title.isNotEmpty ? title : context.l10n.conversationsUntitled;
 
 /// The bot's name over the model it runs (no model line until it is
 /// known) on a glass capsule, as tall as the buttons beside it. A tap opens

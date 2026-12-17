@@ -68,6 +68,15 @@ GoRouter appRouter(Ref ref) {
         path: Routes.chat,
         builder: (context, state) =>
             ChatShellScreen(profile: state.pathParameters[Routes.profileParam]),
+        routes: [
+          GoRoute(
+            path: Routes.session,
+            builder: (context, state) => ChatShellScreen(
+              profile: state.pathParameters[Routes.profileParam],
+              session: state.pathParameters[Routes.sessionParam],
+            ),
+          ),
+        ],
       ),
       _fullScreen(Routes.settings, const SettingsScreen()),
       _fullScreen(Routes.connectGuide, const ConnectGuidePage()),

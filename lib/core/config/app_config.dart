@@ -13,6 +13,9 @@ abstract final class AppConfig {
   static const String deepLinkChatHost = 'chat';
   static const String deepLinkProfileParam = 'profile';
 
+  /// A conversation of the bot other than its Bot Chat; with no bot, none.
+  static const String deepLinkSessionParam = 'session';
+
   /// Where the browser sign-in page sends the user back to: it only brings
   /// the app to the front (`pomelu://signed-in`; no handler acts on it).
   static const String deepLinkSignedInHost = 'signed-in';

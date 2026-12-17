@@ -112,12 +112,14 @@ void main() {
         ..add(Uri.parse('pomelu://settings'))
         ..add(Uri.parse('https://chat?profile=a'))
         ..addError(StateError('plugin'))
-        ..add(Uri.parse('pomelu://chat?profile=atlas'));
+        ..add(Uri.parse('pomelu://chat?profile=atlas'))
+        ..add(Uri.parse('pomelu://chat?profile=atlas&session=local-c19'));
       await pumpEventQueue();
 
-      expect(shares.map((s) => (s.profile, s.text)), [
-        ('my bot', 'hi there'),
-        ('atlas', ''),
+      expect(shares.map((s) => (s.profile, s.text, s.session)), [
+        ('my bot', 'hi there', null),
+        ('atlas', '', null),
+        ('atlas', '', 'local-c19'),
       ]);
     },
   );

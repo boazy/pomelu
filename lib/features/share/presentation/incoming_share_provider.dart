@@ -69,6 +69,12 @@ class PendingShare extends _$PendingShare {
       ref.read(composerSeedsProvider.notifier).put(target.key, seed);
     }
     consume();
-    return Routes.chatPath(target.profile);
+    return switch (target) {
+      BotTarget(:final profile) => Routes.chatPath(profile),
+      SessionTarget(:final profile, :final sessionId) => Routes.sessionPath(
+        profile,
+        sessionId,
+      ),
+    };
   }
 }

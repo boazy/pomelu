@@ -3135,6 +3135,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide keyboard'**
   String get screenKeyboardHide;
+
+  /// Chat header button and sheet title: the bot's conversations, including ones started in other apps.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversationsAction;
+
+  /// First row of the Conversations sheet: the bot's own chat in this app.
+  ///
+  /// In en, this message translates to:
+  /// **'Bot Chat'**
+  String get conversationsBotChat;
+
+  /// No description provided for @conversationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No other conversations'**
+  String get conversationsEmpty;
+
+  /// No description provided for @conversationsUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled conversation'**
+  String get conversationsUntitled;
+
+  /// Badge on a conversation whose agent waits on an answer or approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get conversationsWaiting;
+
+  /// Where a conversation started: the app or platform name Hermes records (desktop, telegram, cron, ...).
+  ///
+  /// In en, this message translates to:
+  /// **'From {source}'**
+  String conversationsFrom(String source);
+
+  /// No description provided for @conversationsBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the Bot Chat'**
+  String get conversationsBack;
 }
 
 class _AppLocalizationsDelegate

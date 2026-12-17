@@ -96,7 +96,8 @@ class ShareIntakeService {
     );
   }
 
-  /// `pomelu://chat?profile=<name>&text=<msg>`, or null for any other link.
+  /// `pomelu://chat?profile=<name>&session=<id>&text=<msg>`, or null for any
+  /// other link.
   IncomingShare? fromLink(Uri uri) {
     if (uri.scheme != AppConfig.deepLinkScheme ||
         uri.host != AppConfig.deepLinkChatHost) {
@@ -106,6 +107,7 @@ class ShareIntakeService {
     return IncomingShare(
       id: uuid.v4(),
       profile: q[AppConfig.deepLinkProfileParam],
+      session: q[AppConfig.deepLinkSessionParam],
       text: q[AppConfig.deepLinkTextParam] ?? '',
     );
   }

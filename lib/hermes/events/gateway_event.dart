@@ -83,6 +83,16 @@ abstract final class EventNames {
   /// The backend withdrew an open server → client request (`{id, method,
   /// reason}`): timeout, interrupt, session closed, or another surface answered.
   static const String requestCancel = 'request.cancel';
+
+  /// Hermes 0.23's shared prompts: an approval or a clarify question the
+  /// session's owner holds for every viewer (`{kind, prompt_id,
+  /// execution_generation, ...}`), answered with `approval.respond` /
+  /// `clarify.respond`; `*.settled {prompt_id}` once it is no longer open.
+  /// A `session.resume` lists the open ones in `prompts`.
+  static const String approvalRequest = 'approval.request';
+  static const String clarifyRequest = 'clarify.request';
+  static const String approvalSettled = 'approval.settled';
+  static const String clarifySettled = 'clarify.settled';
   static const String notificationShow = 'notification.show';
   static const String notificationClear = 'notification.clear';
   static const String backgroundComplete = 'background.complete';

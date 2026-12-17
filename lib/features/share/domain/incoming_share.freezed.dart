@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$IncomingShare {
 
- String get id; List<LocalAttachment> get files; String get text; String? get profile;/// Files the phone left out of the share (over the size or count caps).
+ String get id; List<LocalAttachment> get files; String get text; String? get profile;/// A conversation of [profile] other than its Bot Chat (a notification
+/// of a question asked there).
+ String? get session;/// Files the phone left out of the share (over the size or count caps).
  int get skipped;
 /// Create a copy of IncomingShare
 /// with the given fields replaced by the non-null parameter values.
@@ -28,20 +30,20 @@ $IncomingShareCopyWith<IncomingShare> get copyWith => _$IncomingShareCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as IncomingShare;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is IncomingShare&&(identical(other.id, _this.id) || other.id == _this.id)&&const DeepCollectionEquality().equals(other.files, _this.files)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.profile, _this.profile) || other.profile == _this.profile)&&(identical(other.skipped, _this.skipped) || other.skipped == _this.skipped));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is IncomingShare&&(identical(other.id, _this.id) || other.id == _this.id)&&const DeepCollectionEquality().equals(other.files, _this.files)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.profile, _this.profile) || other.profile == _this.profile)&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.skipped, _this.skipped) || other.skipped == _this.skipped));
 }
 
 
 @override
 int get hashCode {
   final _this = this as IncomingShare;
-  return Object.hash(runtimeType,_this.id,const DeepCollectionEquality().hash(_this.files),_this.text,_this.profile,_this.skipped);
+  return Object.hash(runtimeType,_this.id,const DeepCollectionEquality().hash(_this.files),_this.text,_this.profile,_this.session,_this.skipped);
 }
 
 @override
 String toString() {
   final _this = this as IncomingShare;
-  return 'IncomingShare(id: ${_this.id}, files: ${_this.files}, text: ${_this.text}, profile: ${_this.profile}, skipped: ${_this.skipped})';
+  return 'IncomingShare(id: ${_this.id}, files: ${_this.files}, text: ${_this.text}, profile: ${_this.profile}, session: ${_this.session}, skipped: ${_this.skipped})';
 }
 
 
@@ -52,7 +54,7 @@ abstract mixin class $IncomingShareCopyWith<$Res>  {
   factory $IncomingShareCopyWith(IncomingShare value, $Res Function(IncomingShare) _then) = _$IncomingShareCopyWithImpl;
 @useResult
 $Res call({
- String id, List<LocalAttachment> files, String text, String? profile, int skipped
+ String id, List<LocalAttachment> files, String text, String? profile, String? session, int skipped
 });
 
 
@@ -69,12 +71,13 @@ class _$IncomingShareCopyWithImpl<$Res>
 
 /// Create a copy of IncomingShare
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? files = null,Object? text = null,Object? profile = freezed,Object? skipped = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? files = null,Object? text = null,Object? profile = freezed,Object? session = freezed,Object? skipped = null,}) {
   return _then(IncomingShare(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,files: null == files ? _self.files : files // ignore: cast_nullable_to_non_nullable
 as List<LocalAttachment>,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,profile: freezed == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
+as String?,session: freezed == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as String?,skipped: null == skipped ? _self.skipped : skipped // ignore: cast_nullable_to_non_nullable
 as int,
   ));
@@ -161,10 +164,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  List<LocalAttachment> files,  String text,  String? profile,  int skipped)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  List<LocalAttachment> files,  String text,  String? profile,  String? session,  int skipped)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _IncomingShare() when $default != null:
-return $default(_that.id,_that.files,_that.text,_that.profile,_that.skipped);case _:
+return $default(_that.id,_that.files,_that.text,_that.profile,_that.session,_that.skipped);case _:
   return orElse();
 
 }
@@ -182,10 +185,10 @@ return $default(_that.id,_that.files,_that.text,_that.profile,_that.skipped);cas
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  List<LocalAttachment> files,  String text,  String? profile,  int skipped)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  List<LocalAttachment> files,  String text,  String? profile,  String? session,  int skipped)  $default,) {final _that = this;
 switch (_that) {
 case _IncomingShare():
-return $default(_that.id,_that.files,_that.text,_that.profile,_that.skipped);case _:
+return $default(_that.id,_that.files,_that.text,_that.profile,_that.session,_that.skipped);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +205,10 @@ return $default(_that.id,_that.files,_that.text,_that.profile,_that.skipped);cas
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  List<LocalAttachment> files,  String text,  String? profile,  int skipped)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  List<LocalAttachment> files,  String text,  String? profile,  String? session,  int skipped)?  $default,) {final _that = this;
 switch (_that) {
 case _IncomingShare() when $default != null:
-return $default(_that.id,_that.files,_that.text,_that.profile,_that.skipped);case _:
+return $default(_that.id,_that.files,_that.text,_that.profile,_that.session,_that.skipped);case _:
   return null;
 
 }
@@ -217,7 +220,7 @@ return $default(_that.id,_that.files,_that.text,_that.profile,_that.skipped);cas
 
 
 class _IncomingShare extends IncomingShare {
-  const _IncomingShare({required this.id,  List<LocalAttachment> files = const <LocalAttachment>[], this.text = '', this.profile, this.skipped = 0}): _files = files,super._();
+  const _IncomingShare({required this.id,  List<LocalAttachment> files = const <LocalAttachment>[], this.text = '', this.profile, this.session, this.skipped = 0}): _files = files,super._();
   
 
 @override final  String id;
@@ -230,6 +233,9 @@ class _IncomingShare extends IncomingShare {
 
 @override@JsonKey() final  String text;
 @override final  String? profile;
+/// A conversation of [profile] other than its Bot Chat (a notification
+/// of a question asked there).
+@override final  String? session;
 /// Files the phone left out of the share (over the size or count caps).
 @override@JsonKey() final  int skipped;
 
@@ -243,18 +249,18 @@ _$IncomingShareCopyWith<_IncomingShare> get copyWith => __$IncomingShareCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _IncomingShare&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other.files, _files)&&(identical(other.text, text) || other.text == text)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.skipped, skipped) || other.skipped == skipped));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _IncomingShare&&(identical(other.id, id) || other.id == id)&&const DeepCollectionEquality().equals(other.files, _files)&&(identical(other.text, text) || other.text == text)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.session, session) || other.session == session)&&(identical(other.skipped, skipped) || other.skipped == skipped));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,const DeepCollectionEquality().hash(_files),text,profile,skipped);
+    return Object.hash(runtimeType,id,const DeepCollectionEquality().hash(_files),text,profile,session,skipped);
 }
 
 @override
 String toString() {
-    return 'IncomingShare(id: $id, files: $files, text: $text, profile: $profile, skipped: $skipped)';
+    return 'IncomingShare(id: $id, files: $files, text: $text, profile: $profile, session: $session, skipped: $skipped)';
 }
 
 
@@ -265,7 +271,7 @@ abstract mixin class _$IncomingShareCopyWith<$Res> implements $IncomingShareCopy
   factory _$IncomingShareCopyWith(_IncomingShare value, $Res Function(_IncomingShare) _then) = __$IncomingShareCopyWithImpl;
 @override @useResult
 $Res call({
- String id, List<LocalAttachment> files, String text, String? profile, int skipped
+ String id, List<LocalAttachment> files, String text, String? profile, String? session, int skipped
 });
 
 
@@ -282,12 +288,13 @@ class __$IncomingShareCopyWithImpl<$Res>
 
 /// Create a copy of IncomingShare
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? files = null,Object? text = null,Object? profile = freezed,Object? skipped = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? files = null,Object? text = null,Object? profile = freezed,Object? session = freezed,Object? skipped = null,}) {
   return _then(_IncomingShare(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,files: null == files ? _self._files : files // ignore: cast_nullable_to_non_nullable
 as List<LocalAttachment>,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,profile: freezed == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
+as String?,session: freezed == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as String?,skipped: null == skipped ? _self.skipped : skipped // ignore: cast_nullable_to_non_nullable
 as int,
   ));

@@ -69,7 +69,23 @@ class _Replay {
       if (seq <= (_lastSeq[ev.sessionId] ?? 0)) return;
       _lastSeq[ev.sessionId] = seq;
     }
-    if (ev.type == EventNames.requestCancel) _c.requests.cancel(ev.text('id'));
+    switch (ev.type) {
+      case EventNames.requestCancel:
+        _c.requests.cancel(ev.text('id'));
+      case EventNames.approvalRequest || EventNames.clarifyRequest:
+        final prompt = ev.payload;
+        if (prompt != null) {
+          // A replayed one rang when it came; the rebind's snapshot says
+          // whether it is still open.
+          _c.requests.acceptPrompt(
+            ev.sessionId,
+            prompt,
+            replayed: _replaying.contains(ev.sessionId),
+          );
+        }
+      case EventNames.approvalSettled || EventNames.clarifySettled:
+        _c.requests.cancel(ev.text('prompt_id'));
+    }
     _emit(ev);
   }
 
@@ -217,9 +233,13 @@ class _Replay {
           id,
           const LooseIntOrNull().fromJson(snapshot['execution_generation']),
         );
-      _c.requests.replay(id, snapshot['open_requests']);
+      _c.requests
+        ..replay(id, snapshot['open_requests'])
+        ..replayPrompts(id, snapshot['prompts']);
     } on ServerFailure catch (e) {
-      _c.requests.replay(id, const <Object?>[]);
+      _c.requests
+        ..replay(id, const <Object?>[])
+        ..replayPrompts(id, const <Object?>[]);
       _lost(id, e.rpcCode, e.message);
     } on OutcomeUnknownFailure catch (e) {
       if (!_current(generation)) rethrow;

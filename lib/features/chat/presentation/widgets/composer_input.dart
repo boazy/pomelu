@@ -146,7 +146,9 @@ mixin _ComposerInput on ConsumerState<Composer> {
     final attachments = _attachments;
     if (text.trim().isEmpty && attachments.isEmpty) return;
     // Text with files is a message, never a command.
-    final command = attachments.isEmpty ? SlashCommand.parse(text) : null;
+    final command = attachments.isEmpty
+        ? SlashCommand.parse(text, botChat: widget.target.isBotChat)
+        : null;
     if (command != null) return _runSlash(command);
     if (_controller.isQueueFull()) return _snack(context.l10n.chatQueueFull);
     _text.clear();

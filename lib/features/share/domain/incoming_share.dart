@@ -16,6 +16,10 @@ abstract class IncomingShare with _$IncomingShare {
     @Default('') String text,
     String? profile,
 
+    /// A conversation of [profile] other than its Bot Chat (a notification
+    /// of a question asked there).
+    String? session,
+
     /// Files the phone left out of the share (over the size or count caps).
     @Default(0) int skipped,
   }) = _IncomingShare;

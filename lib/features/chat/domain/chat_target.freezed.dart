@@ -58,11 +58,12 @@ extension ChatTargetPatterns on ChatTarget {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BotTarget value)?  bot,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BotTarget value)?  bot,TResult Function( SessionTarget value)?  session,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case BotTarget() when bot != null:
-return bot(_that);case _:
+return bot(_that);case SessionTarget() when session != null:
+return session(_that);case _:
   return orElse();
 
 }
@@ -80,11 +81,12 @@ return bot(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BotTarget value)  bot,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BotTarget value)  bot,required TResult Function( SessionTarget value)  session,}){
 final _that = this;
 switch (_that) {
 case BotTarget():
-return bot(_that);}
+return bot(_that);case SessionTarget():
+return session(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -98,11 +100,12 @@ return bot(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BotTarget value)?  bot,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BotTarget value)?  bot,TResult? Function( SessionTarget value)?  session,}){
 final _that = this;
 switch (_that) {
 case BotTarget() when bot != null:
-return bot(_that);case _:
+return bot(_that);case SessionTarget() when session != null:
+return session(_that);case _:
   return null;
 
 }
@@ -119,10 +122,11 @@ return bot(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String profile)?  bot,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String profile)?  bot,TResult Function( String profile,  String sessionId)?  session,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case BotTarget() when bot != null:
-return bot(_that.profile);case _:
+return bot(_that.profile);case SessionTarget() when session != null:
+return session(_that.profile,_that.sessionId);case _:
   return orElse();
 
 }
@@ -140,10 +144,11 @@ return bot(_that.profile);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String profile)  bot,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String profile)  bot,required TResult Function( String profile,  String sessionId)  session,}) {final _that = this;
 switch (_that) {
 case BotTarget():
-return bot(_that.profile);}
+return bot(_that.profile);case SessionTarget():
+return session(_that.profile,_that.sessionId);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -157,10 +162,11 @@ return bot(_that.profile);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String profile)?  bot,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String profile)?  bot,TResult? Function( String profile,  String sessionId)?  session,}) {final _that = this;
 switch (_that) {
 case BotTarget() when bot != null:
-return bot(_that.profile);case _:
+return bot(_that.profile);case SessionTarget() when session != null:
+return session(_that.profile,_that.sessionId);case _:
   return null;
 
 }
@@ -194,6 +200,41 @@ int get hashCode {
 @override
 String toString() {
     return 'ChatTarget.bot(profile: $profile)';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SessionTarget extends ChatTarget {
+  const SessionTarget(this.profile, this.sessionId): super._();
+  
+
+@override final  String profile;
+ final  String sessionId;
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionTarget&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,profile,sessionId);
+}
+
+@override
+String toString() {
+    return 'ChatTarget.session(profile: $profile, sessionId: $sessionId)';
 }
 
 

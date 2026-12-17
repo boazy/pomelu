@@ -21,6 +21,9 @@ _SessionSummary _$SessionSummaryFromJson(Map<String, dynamic> json) =>
       model: json['model'] == null
           ? ''
           : const LooseString().fromJson(json['model']),
+      source: json['source'] == null
+          ? ''
+          : const LooseString().fromJson(json['source']),
       lastActive: dateTimeFromEpochSeconds(json['last_active']),
       startedAt: dateTimeFromEpochSeconds(json['started_at']),
       messageCount: json['message_count'] == null
@@ -46,6 +49,7 @@ Map<String, dynamic> _$SessionSummaryToJson(_SessionSummary instance) =>
       'preview': const LooseString().toJson(instance.preview),
       'profile': const LooseString().toJson(instance.profile),
       'model': const LooseString().toJson(instance.model),
+      'source': const LooseString().toJson(instance.source),
       'last_active': instance.lastActive?.toIso8601String(),
       'started_at': instance.startedAt?.toIso8601String(),
       'message_count': const LooseInt().toJson(instance.messageCount),

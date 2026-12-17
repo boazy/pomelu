@@ -265,6 +265,42 @@ class HermesApi
     );
   }
 
+  /// [profile]'s visible conversations from every client and platform (its
+  /// hidden Bot Chat aside), the most recently active first; a compacted
+  /// one shows as its newest part.
+  Future<List<SessionSummary>> botConversations({
+    required String profile,
+    int limit = HermesLimits.conversationListRows,
+  }) async {
+    final json = await _client.http.json(
+      'GET',
+      HermesPaths.sessions,
+      query: {'profile': profile, 'order': 'recent', 'limit': '$limit'},
+    );
+    return _rows(
+      json['sessions'],
+      (row) => SessionSummary.fromJson({...row, 'profile': profile}),
+      'session',
+      (s) => s.id.isNotEmpty,
+    );
+  }
+
+  /// The live sessions of [profile] whose turn waits on the user (an
+  /// approval or a question): `session.active_list` rows with status
+  /// `waiting`.
+  Future<Set<String>> waitingSessions(String profile) async {
+    final res = await _client.call(HermesMethods.sessionActiveList, {
+      'profile': profile,
+    }, HermesTimeouts.rpcLiveness);
+    final rows = res['sessions'];
+    return {
+      if (rows is List)
+        for (final row in rows)
+          if (row is Map && row['status'] == 'waiting' && row['id'] is String)
+            row['id'] as String,
+    };
+  }
+
   /// The saved transcript of [storedId]: its newest [limit] rows,
   /// compression ancestors included, images as `[image]`.
   Future<List<SessionMessage>> storedMessages({
@@ -411,6 +447,11 @@ class HermesApi
         resume.sessionId,
         const LooseIntOrNull().fromJson(res['execution_generation']),
       );
+    // Hermes 0.23's approvals and clarify questions still open: shown as
+    // the session opens, also one this app never watched before.
+    if (res.containsKey('prompts')) {
+      _client.requests.replayPrompts(resume.sessionId, res['prompts']);
+    }
     return resume;
   }
 

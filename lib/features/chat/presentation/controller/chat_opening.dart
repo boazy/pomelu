@@ -1,7 +1,8 @@
 part of '../chat_controller.dart';
 
-/// Opens the bot's one chat once the gateway is up: the session titled
-/// [HermesProtocol.botChatTitle], made when the bot has none.
+/// Opens the chat once the gateway is up: for a bot, the session titled
+/// [HermesProtocol.botChatTitle], made when the bot has none; for a
+/// [SessionTarget], that stored session.
 mixin _Opening on _$ChatController, _Session {
   @override
   Future<void> _open(_Run run) =>
@@ -48,6 +49,9 @@ mixin _Opening on _$ChatController, _Session {
   /// the same chat.
   Future<SessionResume> _openBotChat(_Run run) async {
     final profile = target.profile;
+    if (target case SessionTarget(:final sessionId)) {
+      return run.api.resumeSession(storedId: sessionId, profile: profile);
+    }
     final existing = await run.api.findByTitle(
       profile,
       HermesProtocol.botChatTitle,

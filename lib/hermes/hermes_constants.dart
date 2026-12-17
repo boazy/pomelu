@@ -125,6 +125,9 @@ abstract final class HermesLimits {
   /// Rows of one `GET /api/sessions` page, the gateway's most.
   static const int sessionListPage = 100;
 
+  /// A bot's other conversations listed in its Conversations sheet.
+  static const int conversationListRows = 30;
+
   /// A bot picture the gateway stores (`profiles.set_asset`).
   static const int maxAvatarBytes = 2000000;
 
@@ -284,6 +287,12 @@ abstract final class HermesMethods {
   static const String sessionMutate = 'session.mutate';
   static const String sessionContextBreakdown = 'session.context_breakdown';
   static const String sessionInterrupt = 'session.interrupt';
+  static const String sessionActiveList = 'session.active_list';
+
+  /// Hermes 0.23's answers to an `approval.request` / `clarify.request`
+  /// event: `{session_id, execution_generation, prompt_id, choice|answer}`.
+  static const String approvalRespond = 'approval.respond';
+  static const String clarifyRespond = 'clarify.respond';
   static const String processList = 'process.list';
   static const String subagentList = 'subagent.list';
   static const String promptSubmit = 'prompt.submit';

@@ -28,25 +28,31 @@ enum SlashCommand {
   /// Works on the open session, so it needs the chat bound and online.
   bool get needsSession => this == newConversation || this == compact;
 
-  /// The command [text] is, alone; `/clear the cache` is a message.
-  static SlashCommand? parse(String text) {
+  /// The command [text] is, alone; `/clear the cache` is a message. Outside
+  /// the Bot Chat ([botChat] false) `/new` is text for the agent: another
+  /// conversation of the bot does not start over.
+  static SlashCommand? parse(String text, {bool botChat = true}) {
     final body = text.trim();
     if (!isNameQuery(body)) return null;
     final name = body.substring(1).toLowerCase();
-    return values
+    return _offered(botChat)
         .where((c) => c.word == name || c.aliases.contains(name))
         .firstOrNull;
   }
+
+  static Iterable<SlashCommand> _offered(bool botChat) =>
+      botChat ? values : values.where((c) => c != newConversation);
 
   /// A command name still being typed (`/`, `/re`).
   static bool isNameQuery(String text) =>
       text.startsWith('/') && !text.contains(RegExp(r'\s'));
 
   /// The commands whose word starts with what is typed so far.
-  static List<SlashCommand> suggest(String text) => !isNameQuery(text)
+  static List<SlashCommand> suggest(String text, {bool botChat = true}) =>
+      !isNameQuery(text)
       ? const []
       : [
-          for (final c in values)
+          for (final c in _offered(botChat))
             if (c.word.startsWith(text.substring(1).toLowerCase())) c,
         ];
 }

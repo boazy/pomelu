@@ -663,5 +663,17 @@
   "screenKeyUp": "Up arrow",
   "screenKeyRight": "Right arrow",
   "screenKeyDown": "Down arrow",
-  "screenKeyboardHide": "Hide keyboard"
+  "screenKeyboardHide": "Hide keyboard",
+
+  "conversationsAction": "Conversations",
+  "@conversationsAction": {"description": "Chat header button and sheet title: the bot's conversations, including ones started in other apps."},
+  "conversationsBotChat": "Bot Chat",
+  "@conversationsBotChat": {"description": "First row of the Conversations sheet: the bot's own chat in this app."},
+  "conversationsEmpty": "No other conversations",
+  "conversationsUntitled": "Untitled conversation",
+  "conversationsWaiting": "Waiting for you",
+  "@conversationsWaiting": {"description": "Badge on a conversation whose agent waits on an answer or approval."},
+  "conversationsFrom": "From {source}",
+  "@conversationsFrom": {"description": "Where a conversation started: the app or platform name Hermes records (desktop, telegram, cron, ...).", "placeholders": {"source": {"type": "String"}}},
+  "conversationsBack": "Back to the Bot Chat"
 }

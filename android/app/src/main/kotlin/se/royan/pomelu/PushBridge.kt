@@ -179,7 +179,11 @@ object PushBridge {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** A message the plugin sealed: `{bot, title, body}`; null when this key cannot open it. */
+    /**
+     * A message the plugin sealed: `{bot, title, body}`, a prompt's also
+     * `{prompt, session?}`, or a prompt's end `{bot, settled}`; null when
+     * this key cannot open it.
+     */
     fun open(context: Context, sealed: String): Message? {
         val key = stored(context) ?: return null
         return try {
@@ -187,7 +191,14 @@ object PushBridge {
             val cipher = Cipher.getInstance(AES_GCM)
             cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, raw, 0, 12))
             val json = JSONObject(String(cipher.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8))
-            Message(json.getString("bot"), json.optString("title"), json.optString("body"))
+            Message(
+                json.getString("bot"),
+                json.optString("title"),
+                json.optString("body"),
+                prompt = json.optString("prompt"),
+                session = json.optString("session"),
+                settled = json.optString("settled"),
+            )
         } catch (e: Exception) {
             // Sealed for an old key (another account), or not ours.
             Log.w(TAG, "push not opened", e)
@@ -197,5 +208,15 @@ object PushBridge {
         }
     }
 
-    data class Message(val bot: String, val title: String, val body: String)
+    data class Message(
+        val bot: String,
+        val title: String,
+        val body: String,
+        /** The question or approval this rings for; empty for a reply. */
+        val prompt: String = "",
+        /** The session it waits in; empty for the Bot Chat. */
+        val session: String = "",
+        /** A prompt that is no longer open: its row goes. */
+        val settled: String = "",
+    )
 }

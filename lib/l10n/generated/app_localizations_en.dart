@@ -1834,4 +1834,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get screenKeyboardHide => 'Hide keyboard';
+
+  @override
+  String get conversationsAction => 'Conversations';
+
+  @override
+  String get conversationsBotChat => 'Bot Chat';
+
+  @override
+  String get conversationsEmpty => 'No other conversations';
+
+  @override
+  String get conversationsUntitled => 'Untitled conversation';
+
+  @override
+  String get conversationsWaiting => 'Waiting for you';
+
+  @override
+  String conversationsFrom(String source) {
+    return 'From $source';
+  }
+
+  @override
+  String get conversationsBack => 'Back to the Bot Chat';
 }

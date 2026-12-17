@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes/core/storage/memory_key_value_store.dart';
 import 'package:hermes/features/chat/domain/chat_message.dart';
+import 'package:hermes/features/chat/domain/chat_target.dart';
 import 'package:hermes/features/chat/domain/slash_command.dart';
 import 'package:hermes/features/chat/presentation/chat_controller.dart';
 import 'package:hermes/hermes/events/gateway_event.dart';
@@ -54,6 +55,30 @@ Future<ChatRig> open([ScriptedApi? api]) async {
 }
 
 void main() {
+  test('a conversation another app started opens as itself: no Bot Chat '
+      'lookup, no Start over, and /new is text for the agent there', () async {
+    final api = ScriptedApi();
+    final rig = bootChat(
+      api: api,
+      target: const ChatTarget.session('atlas', 'local-c19'),
+    );
+    await pumpEventQueue();
+
+    expect(api.resumedIds, ['local-c19']);
+    expect(stateOf(rig).storedId, 'local-c19');
+    expect(stateOf(rig).isReady, isTrue);
+
+    await chatOf(rig).startOver();
+    expect(api.creates, 0);
+    expect(api.resumedIds, ['local-c19']);
+    expect(SlashCommand.parse('/new', botChat: false), isNull);
+    expect(
+      SlashCommand.suggest('/', botChat: false),
+      isNot(contains(SlashCommand.newConversation)),
+    );
+    expect(ChatTarget.fromKey(rig.target.key), rig.target);
+  });
+
   group('a new conversation', () {
     test(
       'is a fresh session that follows the old one, the old rows above',

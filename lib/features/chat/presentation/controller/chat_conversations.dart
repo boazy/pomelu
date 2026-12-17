@@ -9,6 +9,8 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
     for (var hop = 0; hop < AppConfig.conversationWalkLimit; hop++) {
       final parent = row.parentSessionId ?? '';
       if (parent.isEmpty) {
+        // Only the Bot Chat has history the gateway does not link.
+        if (!target.isBotChat) return null;
         final linked = run.store.earlierOf(target.key, row.id);
         return linked ?? await _movedAsideBefore(run, row.startedAt);
       }
@@ -104,10 +106,11 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
   }
 
   /// A new conversation (`+`, `/new`, `/reset`, `/clear`): what is on screen
-  /// moves above a "New conversation" line. A double tap makes one.
+  /// moves above a "New conversation" line. A double tap makes one. Only in
+  /// the Bot Chat: another conversation of the bot stays as it is.
   Future<void> startOver() async {
     final run = _live;
-    if (run == null) return;
+    if (run == null || !target.isBotChat) return;
     return run.startingOver ??= _startOver(run)
         .whenComplete(() => run.startingOver = null);
   }
@@ -203,6 +206,12 @@ mixin _Conversations on _$ChatController, _Session, _Outbox, _Stop {
 
   Future<void> _followChanges(_Run run) async {
     if (!run.live || _busy(run)) return;
+    // Another conversation is followed by its own words; only the Bot Chat
+    // can move on to a new session.
+    if (!target.isBotChat) {
+      await _reload(run, onlyIfChanged: true);
+      return;
+    }
     SessionSummary? current;
     try {
       current = await run.api.findByTitle(

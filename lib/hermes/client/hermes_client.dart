@@ -55,7 +55,8 @@ class HermesClient {
       hostRefused: _checks.hostRefused,
     );
     _rpc = JsonRpcClient(_transport, log: this.log);
-    requests = ServerRequestRouter(log: this.log)..attach(_rpc);
+    requests = ServerRequestRouter(log: this.log)
+      ..attach(_rpc, scope: sessionScope, online: () => isConnected);
     _subs = [
       _rpc.notifications.listen(_replay.onNotification),
       _transport.states.listen(_onTransportState),

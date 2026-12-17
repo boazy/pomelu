@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import '../hermes_constants.dart';
+import '../hermes_failure.dart';
 import '../hermes_log.dart';
+import '../models/json_converters.dart';
 import '../rpc/json_rpc_client.dart';
 import '../rpc/json_rpc_error.dart';
 import 'server_request.dart';
@@ -29,29 +31,66 @@ const Set<String> _notShown = {
   'theme.pick',
 };
 
+/// Where an open request came from, and so how it is answered.
+sealed class _Origin {
+  const _Origin();
+}
+
+/// A JSON-RPC request frame: answered by a response with [wireId] (a number
+/// must be answered with the number).
+final class _Frame extends _Origin {
+  const _Frame(this.wireId);
+  final Object wireId;
+}
+
+/// A Hermes 0.23 shared prompt (`approval.request` / `clarify.request`):
+/// answered by `approval.respond` / `clarify.respond` naming the run it
+/// waits in.
+final class _Prompt extends _Origin {
+  const _Prompt(this.generation);
+  final int generation;
+}
+
 /// Holds the questions the agent is blocked on and answers the gateway.
 ///
-/// Every request method the gateway may send is taken over, as an
-/// unanswered one blocks the agent until its deadline. A request lives until
-/// answered, withdrawn ([cancel]) or no longer listed by a reconnect
-/// snapshot ([replay]). An answer on a dead socket fails and leaves it open:
-/// the gateway re-delivers it after the reconnect.
+/// Two kinds arrive. Request frames (sudo, secret, a classic-CLI clarify
+/// batch): every method the gateway may send is taken over, as an unanswered
+/// one blocks the agent until its deadline. Shared prompts (Hermes 0.23's
+/// approvals and clarify questions): events any viewer of the session may
+/// answer. A request lives until answered, withdrawn ([cancel]) or no longer
+/// listed by a reconnect or resume snapshot ([replay], [replayPrompts]). An
+/// answer on a dead socket fails and leaves it open: the gateway re-delivers
+/// it after the reconnect.
 class ServerRequestRouter {
   /// An empty router; [attach] it to the connection's RPC client.
   ServerRequestRouter({HermesLog? log}) : _log = log ?? discardLog;
   final HermesLog _log;
   late final JsonRpcClient _rpc;
+  Map<String, dynamic> Function(String sessionId) _scope = _bareScope;
+  bool Function() _online = _alwaysOnline;
 
-  /// Open requests by id, oldest first, with the id as it came on the wire
-  /// (a number must be answered with the number).
-  final Map<String, ({ServerRequest request, Object wireId})> _open = {};
+  static Map<String, dynamic> _bareScope(String sessionId) => {
+    'session_id': sessionId,
+  };
+  static bool _alwaysOnline() => true;
+
+  /// Open requests by id, oldest first.
+  final Map<String, ({ServerRequest request, _Origin origin})> _open = {};
   final _changes = StreamController<void>.broadcast(sync: true);
   final _arrivals = StreamController<ServerRequest>.broadcast();
   final _closed = StreamController<String>.broadcast();
 
-  /// Takes over every request method the gateway may send on [rpc].
-  void attach(JsonRpcClient rpc) {
+  /// Takes over every request method the gateway may send on [rpc]. A
+  /// shared prompt's answer names its session with [scope] (the bot that
+  /// owns it) and goes out only while [online].
+  void attach(
+    JsonRpcClient rpc, {
+    Map<String, dynamic> Function(String sessionId)? scope,
+    bool Function()? online,
+  }) {
     _rpc = rpc;
+    if (scope != null) _scope = scope;
+    if (online != null) _online = online;
     for (final method in {..._interactive, ..._skipped, ..._notShown}) {
       rpc.registerDeferredHandler(
         method,
@@ -96,7 +135,8 @@ class ServerRequestRouter {
   bool answerClarify(String id, Map<String, String?> answers) =>
       _answer<ClarifyRequest>(id, {'answers': answers});
 
-  /// Cancels a clarify request.
+  /// Cancels a clarify request. A shared prompt has no cancel: it is
+  /// skipped.
   bool cancelClarify(String id) => _answer<ClarifyRequest>(id, const {});
 
   /// Answers an approval with one of its choices.
@@ -110,16 +150,70 @@ class ServerRequestRouter {
   bool _answer<T extends ServerRequest>(String id, Map<String, Object?> res) {
     final open = _open[id];
     if (open == null || open.request is! T) return true;
-    if (!_reply(_rpc.tryRespond(open.wireId, res), id)) return false;
+    switch (open.origin) {
+      case _Frame(:final wireId):
+        if (!_reply(_rpc.tryRespond(wireId, res), id)) return false;
+      case _Prompt(:final generation):
+        if (!_online()) return false;
+        _respondPrompt(open.request, generation, res);
+    }
     _close(id);
     return true;
   }
 
-  /// The gateway withdrew request [id] (`request.cancel`).
+  /// Sends a shared prompt's answer. A frame that never left puts the
+  /// question back; a refusal (answered elsewhere, a run that ended) leaves
+  /// it to the gateway's `*.settled` and the next snapshot.
+  void _respondPrompt(
+    ServerRequest request,
+    int generation,
+    Map<String, Object?> res,
+  ) {
+    final (method, answer) = switch (request) {
+      ClarifyRequest(:final questions) => (
+        HermesMethods.clarifyRespond,
+        <String, Object?>{
+          // One question per prompt; skipped (or cancelled) is "".
+          'answer':
+              (res['answers'] as Map<String, String?>?)?[questions.first.qid] ??
+              '',
+        },
+      ),
+      ApprovalRequest() => (
+        HermesMethods.approvalRespond,
+        <String, Object?>{'choice': res['choice']},
+      ),
+      InputRequest() => throw StateError('no shared input prompt'),
+    };
+    final open = _open[request.id];
+    unawaited(
+      _rpc
+          .callMap(method, {
+            ..._scope(request.sessionId),
+            'execution_generation': generation,
+            'prompt_id': request.id,
+            ...answer,
+          })
+          .then<void>(
+            (_) {},
+            onError: (Object e) {
+              _log('$method for ${request.id} failed', e);
+              if (e is NetworkFailure && open != null && _online()) {
+                _open.putIfAbsent(request.id, () => open);
+                _changes.add(null);
+              }
+            },
+          ),
+    );
+  }
+
+  /// The gateway withdrew request [id] (`request.cancel`), or settled the
+  /// shared prompt [id] (`*.settled`).
   void cancel(String id) => _close(id);
 
-  /// Makes the open requests of [sessionId] match a reconnect snapshot
-  /// (`open_requests`): listed ones open as if just arrived, the rest go.
+  /// Makes the open request frames of [sessionId] match a reconnect
+  /// snapshot (`open_requests`): listed ones open as if just arrived, the
+  /// rest go. Shared prompts are [replayPrompts]'.
   void replay(String sessionId, Object? entries) {
     final listed = <String>{};
     for (final entry in entries is List ? entries : const []) {
@@ -136,13 +230,81 @@ class ServerRequestRouter {
       );
       if (_open.containsKey('$id')) listed.add('$id');
     }
-    _closeWhere((r) => r.sessionId == sessionId && !listed.contains(r.id));
+    _closeWhere(
+      (r, origin) =>
+          origin is _Frame &&
+          r.sessionId == sessionId &&
+          !listed.contains(r.id),
+    );
+  }
+
+  /// A shared prompt of [sessionId] (an `approval.request` or
+  /// `clarify.request` payload). [replayed]: seen before (an event replay),
+  /// so it does not ring again.
+  void acceptPrompt(
+    String sessionId,
+    Map<String, dynamic> prompt, {
+    bool replayed = false,
+  }) {
+    const text = LooseString();
+    final id = text.fromJson(prompt['prompt_id']);
+    final generation = const LooseIntOrNull().fromJson(
+      prompt['execution_generation'],
+    );
+    if (id.isEmpty || sessionId.isEmpty || generation == null) return;
+    final request = switch (text.fromJson(prompt['kind'])) {
+      // `choices` lists what this approval offers (`always` only when the
+      // gateway allows it).
+      'approval' => ServerRequest.parse(id, 'approval', {
+        ...prompt,
+        'session_id': sessionId,
+      }),
+      'clarify' => ServerRequest.parse(id, 'clarify', {
+        'session_id': sessionId,
+        'questions': [
+          {
+            'qid': id,
+            'question': prompt['question'],
+            'choices': prompt['choices'],
+            'multi_select': prompt['multi_select'],
+          },
+        ],
+      }),
+      _ => null,
+    };
+    if (request == null) {
+      _log('shared prompt $id cannot be shown');
+      return;
+    }
+    final isNew = !_open.containsKey(id);
+    _open[id] = (request: request, origin: _Prompt(generation));
+    _changes.add(null);
+    if (isNew && !replayed) _arrivals.add(request);
+  }
+
+  /// Makes the shared prompts of [sessionId] match a snapshot (a
+  /// `session.resume`'s `prompts`): listed ones open, as seen before; the
+  /// rest go.
+  void replayPrompts(String sessionId, Object? prompts) {
+    final listed = <String>{};
+    for (final p in prompts is List ? prompts : const []) {
+      if (p is! Map<String, dynamic>) continue;
+      acceptPrompt(sessionId, p, replayed: true);
+      final id = const LooseString().fromJson(p['prompt_id']);
+      if (_open.containsKey(id)) listed.add(id);
+    }
+    _closeWhere(
+      (r, origin) =>
+          origin is _Prompt &&
+          r.sessionId == sessionId &&
+          !listed.contains(r.id),
+    );
   }
 
   /// Forgets requests of sessions outside [sessions]: a new connection only
   /// replays the watched ones.
   void retainSessions(Set<String> sessions) =>
-      _closeWhere((r) => !sessions.contains(r.sessionId));
+      _closeWhere((r, _) => !sessions.contains(r.sessionId));
 
   /// Drops every open request and closes the streams.
   Future<void> dispose() async {
@@ -185,7 +347,7 @@ class ServerRequestRouter {
       return;
     }
     final isNew = !_open.containsKey(id);
-    _open[id] = (request: request, wireId: rawId);
+    _open[id] = (request: request, origin: _Frame(rawId));
     _changes.add(null);
     if (isNew && !replayed) _arrivals.add(request);
   }
@@ -195,9 +357,9 @@ class ServerRequestRouter {
     return sent;
   }
 
-  void _closeWhere(bool Function(ServerRequest r) test) => [
+  void _closeWhere(bool Function(ServerRequest r, _Origin origin) test) => [
     for (final e in _open.values)
-      if (test(e.request)) e.request.id,
+      if (test(e.request, e.origin)) e.request.id,
   ].forEach(_close);
 
   void _close(String id) {
