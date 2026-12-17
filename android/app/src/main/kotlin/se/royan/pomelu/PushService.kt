@@ -23,7 +23,8 @@ import com.google.firebase.messaging.RemoteMessage
  * posts under Dart's `NotificationPolicy.requestTag`, so the app's own row
  * for it replaces this one; its tap opens the session it waits in. It posts
  * also while Stay connected holds a socket: the app sees only the sessions
- * it has open. A settle ([PushBridge.Message.settled]) removes the row.
+ * it has open. A settle ([PushBridge.Message.settled]) removes the row and
+ * is remembered ([SettledPrompts]): FCM may deliver the question after it.
  */
 class PushService : FirebaseMessagingService() {
 
@@ -34,12 +35,14 @@ class PushService : FirebaseMessagingService() {
         val opened = PushBridge.open(this, sealed) ?: return
         val notifications = NotificationManagerCompat.from(this)
         if (opened.settled.isNotEmpty()) {
+            SettledPrompts.of(this).settle(opened.settled)
             val tag = promptTag(opened.settled)
             notifications.cancel(tag, stableHash(tag))
             return
         }
         if (PushBridge.foreground) return
         val prompt = opened.prompt.isNotEmpty()
+        if (prompt && SettledPrompts.of(this).isSettled(opened.prompt)) return
         if (!prompt && ConnectionService.holdsSocket) return
         if (!notifications.areNotificationsEnabled()) return
         ensureChannel()

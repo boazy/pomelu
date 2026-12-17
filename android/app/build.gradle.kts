@@ -114,4 +114,5 @@ dependencies {
     // starts Firebase from BuildConfig).
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
+    testImplementation("junit:junit:4.13.2")
 }
