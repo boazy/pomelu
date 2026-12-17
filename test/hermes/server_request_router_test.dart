@@ -241,4 +241,90 @@ void main() {
       expect(router.pendingFor(_session), isNull);
     });
   });
+
+  group("a shared prompt's answer", () {
+    late FakeChannel channel;
+    late JsonRpcClient rpc;
+    late ServerRequestRouter router;
+
+    const prompt = {
+      'kind': 'approval',
+      'prompt_id': 'apr-1',
+      'execution_generation': 3,
+      'command': 'exec printf',
+      'choices': ['once', 'deny'],
+    };
+
+    setUp(() {
+      channel = FakeChannel();
+      rpc = JsonRpcClient(channel);
+      router = ServerRequestRouter(
+        answerTimeout: const Duration(milliseconds: 50),
+      )..attach(rpc);
+      router.acceptPrompt(_session, prompt);
+    });
+
+    tearDown(() async {
+      await router.dispose();
+      await rpc.close();
+    });
+
+    /// Answers and returns the call frame that went out.
+    Future<Map<String, dynamic>> answer() async {
+      final rang = <String>[];
+      final sub = router.arrivals.listen((r) => rang.add(r.id));
+      addTearDown(sub.cancel);
+      expect(router.answerApproval('apr-1', 'once'), isTrue);
+      expect(router.pendingFor(_session), isNull);
+      await pumpEventQueue();
+      addTearDown(() => expect(rang, isEmpty, reason: 'never rings again'));
+      return channel.sent.last;
+    }
+
+    test('refused by the gateway brings the card back', () async {
+      final call = await answer();
+      expect(call['method'], HermesMethods.approvalRespond);
+      channel.receive({
+        'jsonrpc': '2.0',
+        'id': call['id'],
+        'error': {'code': 4001, 'message': 'permission_denied'},
+      });
+      await pumpEventQueue();
+      expect(router.pendingFor(_session)?.id, 'apr-1');
+    });
+
+    test('with no answer in time brings the card back', () async {
+      await answer();
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(router.pendingFor(_session)?.id, 'apr-1');
+    });
+
+    test('acknowledged keeps it closed', () async {
+      final call = await answer();
+      channel.receive({
+        'jsonrpc': '2.0',
+        'id': call['id'],
+        'result': {'status': 'resolved', 'prompt_id': 'apr-1'},
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(router.pendingFor(_session), isNull);
+    });
+
+    test('a failure after the gateway settled it, or after a snapshot '
+        'without it, keeps it closed', () async {
+      await answer();
+      router.cancel('apr-1'); // `approval.settled`
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(router.pendingFor(_session), isNull);
+
+      router.acceptPrompt(_session, {
+        ...prompt,
+        'prompt_id': 'apr-2',
+      }, replayed: true);
+      expect(router.answerApproval('apr-2', 'once'), isTrue);
+      router.replayPrompts(_session, const <Object?>[]);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(router.pendingFor(_session), isNull);
+    });
+  });
 }

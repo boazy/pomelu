@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import '../hermes_constants.dart';
-import '../hermes_failure.dart';
 import '../hermes_log.dart';
 import '../models/json_converters.dart';
 import '../rpc/json_rpc_client.dart';
@@ -63,8 +62,13 @@ final class _Prompt extends _Origin {
 /// it after the reconnect.
 class ServerRequestRouter {
   /// An empty router; [attach] it to the connection's RPC client.
-  ServerRequestRouter({HermesLog? log}) : _log = log ?? discardLog;
+  /// [answerTimeout] bounds a shared prompt's answer call.
+  ServerRequestRouter({
+    HermesLog? log,
+    this._answerTimeout = HermesTimeouts.rpc,
+  }) : _log = log ?? discardLog;
   final HermesLog _log;
+  final Duration _answerTimeout;
   late final JsonRpcClient _rpc;
   Map<String, dynamic> Function(String sessionId) _scope = _bareScope;
   bool Function() _online = _alwaysOnline;
@@ -76,6 +80,15 @@ class ServerRequestRouter {
 
   /// Open requests by id, oldest first.
   final Map<String, ({ServerRequest request, _Origin origin})> _open = {};
+
+  /// Shared prompts the gateway said are no longer open (`*.settled`, a
+  /// snapshot without them), newest last: an answer that failed brings
+  /// back only a prompt not among them.
+  final Set<String> _gone = {};
+  static const int _goneMax = 256;
+
+  /// Shared prompts answered and not yet acknowledged: prompt id → session.
+  final Map<String, String> _answering = {};
   final _changes = StreamController<void>.broadcast(sync: true);
   final _arrivals = StreamController<ServerRequest>.broadcast();
   final _closed = StreamController<String>.broadcast();
@@ -161,9 +174,12 @@ class ServerRequestRouter {
     return true;
   }
 
-  /// Sends a shared prompt's answer. A frame that never left puts the
-  /// question back; a refusal (answered elsewhere, a run that ended) leaves
-  /// it to the gateway's `*.settled` and the next snapshot.
+  /// Sends a shared prompt's answer. The card goes at once; until the
+  /// gateway acknowledges, nothing is settled: any failure (a frame that
+  /// never left, a refusal, no answer in time) puts the question back,
+  /// unless the gateway said meanwhile that it is no longer open. A
+  /// refused one that is in fact gone leaves with the next `*.settled` or
+  /// snapshot.
   void _respondPrompt(
     ServerRequest request,
     int generation,
@@ -186,6 +202,8 @@ class ServerRequestRouter {
       InputRequest() => throw StateError('no shared input prompt'),
     };
     final open = _open[request.id];
+    _gone.remove(request.id);
+    _answering[request.id] = request.sessionId;
     unawaited(
       _rpc
           .callMap(method, {
@@ -193,23 +211,34 @@ class ServerRequestRouter {
             'execution_generation': generation,
             'prompt_id': request.id,
             ...answer,
-          })
+          }, _answerTimeout)
+          .whenComplete(() => _answering.remove(request.id))
           .then<void>(
             (_) {},
             onError: (Object e) {
               _log('$method for ${request.id} failed', e);
-              if (e is NetworkFailure && open != null && _online()) {
-                _open.putIfAbsent(request.id, () => open);
-                _changes.add(null);
-              }
+              if (open == null || _gone.contains(request.id)) return;
+              if (_open.containsKey(request.id) || _changes.isClosed) return;
+              _open[request.id] = open;
+              _changes.add(null);
             },
           ),
     );
   }
 
+  void _noteGone(String id) {
+    _gone
+      ..remove(id)
+      ..add(id);
+    if (_gone.length > _goneMax) _gone.remove(_gone.first);
+  }
+
   /// The gateway withdrew request [id] (`request.cancel`), or settled the
   /// shared prompt [id] (`*.settled`).
-  void cancel(String id) => _close(id);
+  void cancel(String id) {
+    _noteGone(id);
+    _close(id);
+  }
 
   /// Makes the open request frames of [sessionId] match a reconnect
   /// snapshot (`open_requests`): listed ones open as if just arrived, the
@@ -252,6 +281,8 @@ class ServerRequestRouter {
       prompt['execution_generation'],
     );
     if (id.isEmpty || sessionId.isEmpty || generation == null) return;
+    // Seen open again (a replay while its answer is on the way).
+    _gone.remove(id);
     final request = switch (text.fromJson(prompt['kind'])) {
       // `choices` lists what this approval offers (`always` only when the
       // gateway allows it).
@@ -293,12 +324,17 @@ class ServerRequestRouter {
       final id = const LooseString().fromJson(p['prompt_id']);
       if (_open.containsKey(id)) listed.add(id);
     }
-    _closeWhere(
-      (r, origin) =>
-          origin is _Prompt &&
-          r.sessionId == sessionId &&
-          !listed.contains(r.id),
-    );
+    final gone = [
+      for (final e in _open.values)
+        if (e.origin is _Prompt &&
+            e.request.sessionId == sessionId &&
+            !listed.contains(e.request.id))
+          e.request.id,
+      // An answer on its way that the snapshot no longer lists has landed.
+      for (final e in _answering.entries)
+        if (e.value == sessionId && !listed.contains(e.key)) e.key,
+    ];
+    gone.forEach(cancel);
   }
 
   /// Forgets requests of sessions outside [sessions]: a new connection only
